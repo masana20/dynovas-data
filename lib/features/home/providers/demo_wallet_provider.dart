@@ -1,0 +1,108 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/mock_data.dart';
+
+class DemoWalletState {
+  const DemoWalletState({
+    required this.balanceNgn,
+    required this.balanceHidden,
+    required this.transactions,
+  });
+
+  final int balanceNgn;
+  final bool balanceHidden;
+  final List<DemoTransaction> transactions;
+
+  DemoWalletState copyWith({
+    int? balanceNgn,
+    bool? balanceHidden,
+    List<DemoTransaction>? transactions,
+  }) {
+    return DemoWalletState(
+      balanceNgn: balanceNgn ?? this.balanceNgn,
+      balanceHidden: balanceHidden ?? this.balanceHidden,
+      transactions: transactions ?? this.transactions,
+    );
+  }
+}
+
+class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
+  DemoWalletNotifier()
+    : super(
+        DemoWalletState(
+          balanceNgn: MockData.initialDemoBalanceNgn,
+          balanceHidden: false,
+          transactions: MockData.initialTransactions(),
+        ),
+      );
+
+  int _seq = 100;
+
+  void toggleBalanceVisibility() {
+    state = state.copyWith(balanceHidden: !state.balanceHidden);
+  }
+
+  DemoTransaction recordDemoPurchase({
+    required String title,
+    required String recipient,
+    required String provider,
+    required int amountNgn,
+    required TransactionCategory category,
+  }) {
+    _seq += 1;
+    final now = DateTime.now();
+    final tx = DemoTransaction(
+      id: 'tx_demo_$_seq',
+      title: title,
+      recipient: recipient,
+      provider: provider,
+      amountNgn: amountNgn,
+      category: category,
+      timestamp: now,
+      status: 'Preview',
+      reference:
+          'DYN-DEMO-${now.millisecondsSinceEpoch.toString().substring(7)}',
+    );
+    final updatedBalance = (state.balanceNgn - amountNgn).clamp(0, 999999999);
+    state = state.copyWith(
+      balanceNgn: updatedBalance,
+      transactions: [tx, ...state.transactions],
+    );
+    return tx;
+  }
+
+  DemoTransaction recordDemoFunding(int amountNgn) {
+    _seq += 1;
+    final now = DateTime.now();
+    final tx = DemoTransaction(
+      id: 'tx_fund_$_seq',
+      title: 'Demo Wallet Top-Up',
+      recipient: 'Dynovas Wallet',
+      provider: 'Preview Credit',
+      amountNgn: amountNgn,
+      category: TransactionCategory.funding,
+      timestamp: now,
+      status: 'Preview',
+      reference:
+          'DYN-FUND-${now.millisecondsSinceEpoch.toString().substring(7)}',
+    );
+    state = state.copyWith(
+      balanceNgn: state.balanceNgn + amountNgn,
+      transactions: [tx, ...state.transactions],
+    );
+    return tx;
+  }
+
+  void resetDemoData() {
+    state = DemoWalletState(
+      balanceNgn: MockData.initialDemoBalanceNgn,
+      balanceHidden: false,
+      transactions: MockData.initialTransactions(),
+    );
+  }
+}
+
+final demoWalletProvider =
+    StateNotifierProvider<DemoWalletNotifier, DemoWalletState>(
+      (ref) => DemoWalletNotifier(),
+    );

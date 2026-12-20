@@ -1,0 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/history/presentation/history_screen.dart';
+import '../../features/home/presentation/home_screen.dart';
+import '../../features/home/presentation/main_shell_screen.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/splash/presentation/splash_screen.dart';
+import '../../features/support/presentation/support_screen.dart';
+import '../../features/topup/presentation/buy_airtime_screen.dart';
+import '../../features/topup/presentation/buy_data_screen.dart';
+import '../../features/topup/presentation/utility_preview_screen.dart';
+
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/splash',
+    routes: [
+      GoRoute(
+        path: '/splash',
+        name: 'splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        name: 'onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) {
+          return MainShellScreen(navigationShell: navigationShell);
+        },
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home',
+                name: 'home',
+                builder: (context, state) => const HomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/history',
+                name: 'history',
+                builder: (context, state) => const HistoryScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/support',
+                name: 'support',
+                builder: (context, state) => const SupportScreen(),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/buy-data',
+        name: 'buy-data',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const BuyDataScreen(),
+      ),
+      GoRoute(
+        path: '/buy-airtime',
+        name: 'buy-airtime',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const BuyAirtimeScreen(),
+      ),
+      GoRoute(
+        path: '/cable-tv',
+        name: 'cable-tv',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) =>
+            const UtilityPreviewScreen(serviceType: UtilityServiceType.cableTv),
+      ),
+      GoRoute(
+        path: '/electricity',
+        name: 'electricity',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const UtilityPreviewScreen(
+          serviceType: UtilityServiceType.electricity,
+        ),
+      ),
+    ],
+  );
+});

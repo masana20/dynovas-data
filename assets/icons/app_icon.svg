@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EFF5FB"/>
+    </linearGradient>
+    <linearGradient id="gradRoyalCyan" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#25588F"/>
+      <stop offset="55%" stop-color="#29619B"/>
+      <stop offset="100%" stop-color="#3F9BBB"/>
+    </linearGradient>
+    <linearGradient id="gradCyan" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2B81AD"/>
+      <stop offset="100%" stop-color="#3F9BBB"/>
+    </linearGradient>
+    <linearGradient id="gradGreen" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#66A157"/>
+      <stop offset="100%" stop-color="#7BAD63"/>
+    </linearGradient>
+    <linearGradient id="gradGold" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C18E27"/>
+      <stop offset="50%" stop-color="#CE982F"/>
+      <stop offset="100%" stop-color="#D8A03E"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" fill="url(#bgGrad)"/>
+  <g transform="translate(512, 512) scale(1.06) translate(-512, -512)">
+    
+  <g id="dynovas-data-mark" transform="translate(-8, 12)">
+    <!-- Bold stylized D body with cohesive rounded corners -->
+    <path d="M 310 266
+             L 442 266
+             C 464 266 476 280 476 299
+             C 476 318 462 332 442 332
+             L 354 332
+             L 354 692
+             L 474 692
+             C 574 692 648 626 654 532
+             C 655 512 670 498 690 498
+             C 710 498 726 514 725 536
+             C 716 668 614 762 476 762
+             L 310 762
+             C 291 762 276 747 276 728
+             L 276 300
+             C 276 281 291 266 310 266
+             Z"
+          fill="url(#gradRoyalCyan)"/>
+
+    <!-- Sleek upward data bolt tucked cleanly inside the D counter -->
+    <path d="M 488 456
+             L 426 552
+             L 478 552
+             L 458 632
+             L 546 520
+             L 492 520
+             Z"
+          fill="url(#gradGold)"/>
+
+    <!-- Signal Origin Dot -->
+    <circle cx="536" cy="436" r="24" fill="url(#gradCyan)"/>
+
+    <!-- Inner Signal Arc (Sky/Cyan Blue) -->
+    <path d="M 538 358 A 82 82 0 0 1 618 438"
+          fill="none" stroke="url(#gradCyan)" stroke-width="34" stroke-linecap="round"/>
+
+    <!-- Middle Signal Arc (Brand Green) -->
+    <path d="M 540 288 A 152 152 0 0 1 688 436"
+          fill="none" stroke="url(#gradGreen)" stroke-width="36" stroke-linecap="round"/>
+
+    <!-- Outer Signal Arc (Warm Golden Amber) -->
+    <path d="M 542 216 A 224 224 0 0 1 760 434"
+          fill="none" stroke="url(#gradGold)" stroke-width="38" stroke-linecap="round"/>
+  </g>
+
+  </g>
+</svg>
