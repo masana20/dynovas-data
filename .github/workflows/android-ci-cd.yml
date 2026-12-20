@@ -7,6 +7,7 @@ on:
       - 'lib/**'
       - 'android/**'
       - 'assets/**'
+      - 'test/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/android-ci-cd.yml'
@@ -16,16 +17,12 @@ on:
       - 'lib/**'
       - 'android/**'
       - 'assets/**'
+      - 'test/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - '.github/workflows/android-ci-cd.yml'
   workflow_dispatch:
     inputs:
-      publish_to_play:
-        description: 'Upload signed AAB to Google Play test track (requires first manual upload completed)'
-        required: true
-        type: boolean
-        default: false
       track:
         description: 'Google Play testing track (test tracks only)'
         required: true
@@ -49,7 +46,7 @@ permissions:
   id-token: write
 
 jobs:
-  build-and-test:
+  build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
@@ -91,8 +88,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${KEYSTORE_BASE64:-}" ] || [ -z "${KEYSTORE_PASSWORD:-}" ]; then
-            echo "::notice::DYNOVAS_KEYSTORE_BASE64 / DYNOVAS_KEYSTORE_PASSWORD not set; building with debug signing."
-            exit 0
+            echo "::error::DYNOVAS_KEYSTORE_BASE64 or DYNOVAS_KEYSTORE_PASSWORD secret is missing."
+            exit 1
           fi
 
           keystore_file="$RUNNER_TEMP/dynovas-release-key.jks"
@@ -138,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload Release AAB Artifact
+      - name: Upload Signed AAB Artifact
         uses: actions/upload-artifact@v4
         with:
           name: dynovas-data-release-aab
@@ -147,8 +144,11 @@ jobs:
           retention-days: 14
 
       - name: Authenticate to Google Cloud with GitHub OIDC
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_to_play == true
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && env.GCP_SERVICE_ACCOUNT != ''
         id: auth
+        env:
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
@@ -156,44 +156,82 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
-      - name: Publish AAB to Google Play Test Track
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_to_play == true && steps.auth.outputs.access_token != ''
+      - name: Publish AAB to Google Play Store (Test Track Only)
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && steps.auth.outputs.access_token != ''
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           PACKAGE_NAME: com.dynovasdata.app
-          TRACK: ${{ inputs.track }}
-          RELEASE_STATUS: ${{ inputs.status }}
+          TRACK: ${{ github.event.inputs.track || 'internal' }}
+          RELEASE_STATUS: ${{ github.event.inputs.status || 'completed' }}
           BUNDLE_FILE: build/app/outputs/bundle/release/app-release.aab
         run: |
           set -euo pipefail
           api='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'
           upload_api='https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/'
 
-          edit="$(curl --fail-with-body -sS -X POST \
+          response_file="$(mktemp)"
+          http_code=$(curl -sS -o "$response_file" -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $ACCESS_TOKEN" \
             -H 'Content-Type: application/json' \
-            "${api}${PACKAGE_NAME}/edits" | jq -r '.id')"
+            "${api}${PACKAGE_NAME}/edits")
+          if [ "$http_code" -ne 200 ]; then
+            echo "::error::Google Play edits.insert failed with HTTP $http_code"
+            cat "$response_file"
+            echo ""
+            exit 1
+          fi
+          edit="$(jq -r '.id' "$response_file")"
+          rm -f "$response_file"
           test -n "$edit" && test "$edit" != null
+          echo "Step 1: Created edit session: $edit"
 
-          upload="$(curl --fail-with-body -sS -X POST \
+          echo "Step 2: Uploading bundle: $BUNDLE_FILE"
+          upload_response="$(mktemp)"
+          upload_http=$(curl -sS -o "$upload_response" -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $ACCESS_TOKEN" \
             -H 'Content-Type: application/octet-stream' \
             --data-binary "@${BUNDLE_FILE}" \
-            "${upload_api}${PACKAGE_NAME}/edits/${edit}/bundles?uploadType=media")"
-          version_code="$(jq -r '.versionCode' <<< "$upload")"
+            "${upload_api}${PACKAGE_NAME}/edits/${edit}/bundles?uploadType=media")
+          if [ "$upload_http" -ne 200 ]; then
+            echo "::error::Google Play bundle upload failed with HTTP $upload_http"
+            cat "$upload_response"
+            echo ""
+            exit 1
+          fi
+          version_code="$(jq -r '.versionCode' "$upload_response")"
+          rm -f "$upload_response"
           test -n "$version_code" && test "$version_code" != null
+          echo "Step 2: Uploaded versionCode: $version_code"
 
-          jq -n \
+          echo "Step 3: Assigning to track '${TRACK}' with status '${RELEASE_STATUS}'"
+          track_response="$(mktemp)"
+          track_http=$(jq -n \
             --arg version_code "$version_code" \
             --arg status "$RELEASE_STATUS" \
             '{releases: [{versionCodes: [$version_code], status: $status}]}' \
-            | curl --fail-with-body -sS -X PUT \
+            | curl -sS -o "$track_response" -w "%{http_code}" -X PUT \
                 -H "Authorization: Bearer $ACCESS_TOKEN" \
                 -H 'Content-Type: application/json' \
                 --data-binary @- \
-                "${api}${PACKAGE_NAME}/edits/${edit}/tracks/${TRACK}" > /dev/null
+                "${api}${PACKAGE_NAME}/edits/${edit}/tracks/${TRACK}")
+          if [ "$track_http" -ne 200 ]; then
+            echo "::error::Google Play track assignment failed with HTTP $track_http"
+            cat "$track_response"
+            echo ""
+            exit 1
+          fi
+          rm -f "$track_response"
 
-          curl --fail-with-body -sS -X POST \
+          echo "Step 4: Committing edit"
+          commit_response="$(mktemp)"
+          commit_http=$(curl -sS -o "$commit_response" -w "%{http_code}" -X POST \
             -H "Authorization: Bearer $ACCESS_TOKEN" \
-            "${api}${PACKAGE_NAME}/edits/${edit}:commit" > /dev/null
+            "${api}${PACKAGE_NAME}/edits/${edit}:commit")
+          if [ "$commit_http" -ne 200 ]; then
+            echo "::error::Google Play edit commit failed with HTTP $commit_http"
+            cat "$commit_response"
+            echo ""
+            exit 1
+          fi
+          rm -f "$commit_response"
           echo "Published Dynovas Data versionCode ${version_code} to Google Play '${TRACK}' track."

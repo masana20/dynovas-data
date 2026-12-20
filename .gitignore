@@ -48,3 +48,6 @@ android/key.properties
 .env
 .env.*
 ExportOptions.plist
+
+# Local store handoff binaries & generated screenshot packs
+store_assets/
