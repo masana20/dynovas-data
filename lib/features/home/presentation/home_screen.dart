@@ -68,73 +68,6 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  void _showDemoFundSheet(BuildContext context, WidgetRef ref) {
-    const presetAmounts = [1000, 2500, 5000, 10000];
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: AppColors.pureWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Fund Wallet (Preview)',
-                  style: AppTextStyles.headlineSmall(context),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Add simulated balance to test purchases offline. ${ApiConfig.demoBannerMessage}',
-                  style: AppTextStyles.bodySmall(context),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: presetAmounts.map((amount) {
-                    return ActionChip(
-                      label: Text(
-                        '+ ${DynovasFormatters.ngn(amount)}',
-                        style: AppTextStyles.labelLarge(
-                          context,
-                          color: AppColors.richMahogany,
-                        ),
-                      ),
-                      backgroundColor: AppColors.warmCream,
-                      side: BorderSide(
-                        color: AppColors.richMahogany.withValues(alpha: 0.25),
-                      ),
-                      onPressed: () {
-                        ref
-                            .read(demoWalletProvider.notifier)
-                            .recordDemoFunding(amount);
-                        Navigator.of(sheetCtx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Added ${DynovasFormatters.ngn(amount)} demo balance. ${ApiConfig.demoBannerMessage}',
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(demoWalletProvider);
@@ -363,7 +296,7 @@ class HomeScreen extends ConsumerWidget {
                           ),
                           SizedBox(width: context.rs(8)),
                           FilledButton(
-                            onPressed: () => _showDemoFundSheet(context, ref),
+                            onPressed: () => context.push('/fund-wallet'),
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.richMahogany,
                               foregroundColor: Colors.white,
@@ -388,7 +321,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: context.rs(14)),
 
-                    // 4. 3x2 Services Grid matching mockup (Buy Data, Buy Airtime, Pay Electricity, Pay DStv, Pay GOtv, Pay Startimes)
+                    // 4. Services Grid (Buy Data, Buy Airtime, Cable TV, Pay Electricity + Exam PINs)
                     Container(
                       padding: EdgeInsets.all(context.rs(12)),
                       decoration: BoxDecoration(
@@ -397,48 +330,113 @@ class HomeScreen extends ConsumerWidget {
                           AppSpacing.radiusLg,
                         ),
                       ),
-                      child: GridView(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          crossAxisSpacing: context.rs(10),
-                          mainAxisSpacing: context.rs(10),
-                          mainAxisExtent: context.rs(102),
-                        ),
+                      child: Column(
                         children: [
-                          _ServiceGridTile(
-                            label: 'Buy Data',
-                            icon: Icons.language_rounded,
-                            onTap: () => context.push('/buy-data'),
+                          GridView(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: context.rs(10),
+                                  mainAxisSpacing: context.rs(10),
+                                  mainAxisExtent: context.rs(96),
+                                ),
+                            children: [
+                              _ServiceGridTile(
+                                label: 'Buy Data',
+                                subtitle: 'MTN • Airtel • Glo • 9mobile',
+                                icon: Icons.language_rounded,
+                                onTap: () => context.push('/buy-data'),
+                              ),
+                              _ServiceGridTile(
+                                label: 'Buy Airtime',
+                                subtitle: 'Instant VTU top-up',
+                                icon: Icons.smartphone_rounded,
+                                onTap: () => context.push('/buy-airtime'),
+                              ),
+                              _ServiceGridTile(
+                                label: 'Cable TV',
+                                subtitle: 'DStv • GOtv • StarTimes',
+                                icon: Icons.tv_rounded,
+                                onTap: () => context.push('/cable-tv'),
+                              ),
+                              _ServiceGridTile(
+                                label: 'Pay Electricity',
+                                subtitle: 'NEPA Prepaid & Postpaid',
+                                icon: Icons.bolt_rounded,
+                                onTap: () => context.push('/electricity'),
+                              ),
+                            ],
                           ),
-                          _ServiceGridTile(
-                            label: 'Buy Airtime',
-                            icon: Icons.smartphone_rounded,
-                            onTap: () => context.push('/buy-airtime'),
-                          ),
-                          _ServiceGridTile(
-                            label: 'Pay Electricity',
-                            icon: Icons.bolt_rounded,
-                            onTap: () => context.push('/electricity'),
-                          ),
-                          _ServiceGridTile(
-                            label: 'Pay DStv',
-                            icon: Icons.tv_rounded,
-                            onTap: () =>
-                                context.push('/cable-tv?provider=DStv'),
-                          ),
-                          _ServiceGridTile(
-                            label: 'Pay GOtv',
-                            textBadge: 'GOtv',
-                            onTap: () =>
-                                context.push('/cable-tv?provider=GOtv'),
-                          ),
-                          _ServiceGridTile(
-                            label: 'Pay Startimes',
-                            icon: Icons.auto_awesome_rounded,
-                            onTap: () =>
-                                context.push('/cable-tv?provider=Startimes'),
+                          SizedBox(height: context.rs(10)),
+                          Material(
+                            color: AppColors.pureWhite,
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              onTap: () => context.push('/exam-pin'),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.rs(12),
+                                  vertical: context.rs(12),
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: AppColors.warmBorder,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: context.rs(42),
+                                      height: context.rs(42),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.warmCream,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(
+                                        Icons.school_rounded,
+                                        color: AppColors.richMahogany,
+                                        size: context.rs(24),
+                                      ),
+                                    ),
+                                    SizedBox(width: context.rs(12)),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Exam PINs',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTextStyles.titleSmall(
+                                              context,
+                                              color: AppColors.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'WAEC • NECO • NABTEB • JAMB',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppTextStyles.labelSmall(
+                                              context,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: AppColors.richMahogany,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -597,15 +595,15 @@ class HomeScreen extends ConsumerWidget {
 class _ServiceGridTile extends StatelessWidget {
   const _ServiceGridTile({
     required this.label,
+    required this.subtitle,
+    required this.icon,
     required this.onTap,
-    this.icon,
-    this.textBadge,
   });
 
   final String label;
+  final String subtitle;
+  final IconData icon;
   final VoidCallback onTap;
-  final IconData? icon;
-  final String? textBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -617,38 +615,51 @@ class _ServiceGridTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: EdgeInsets.symmetric(
-            horizontal: context.rs(8),
+            horizontal: context.rs(12),
             vertical: context.rs(10),
           ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.warmBorder),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: [
-              if (textBadge != null)
-                Text(
-                  textBadge!,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: context.sp(18),
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.4,
-                    color: AppColors.richMahogany,
-                  ),
-                )
-              else
-                Icon(icon, color: AppColors.richMahogany, size: context.rs(28)),
-              SizedBox(height: context.rs(8)),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.labelSmall(
-                  context,
-                  color: AppColors.textPrimary,
+              Container(
+                width: context.rs(42),
+                height: context.rs(42),
+                decoration: BoxDecoration(
+                  color: AppColors.warmCream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: AppColors.richMahogany,
+                  size: context.rs(24),
+                ),
+              ),
+              SizedBox(width: context.rs(10)),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.titleSmall(
+                        context,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelSmall(context),
+                    ),
+                  ],
                 ),
               ),
             ],

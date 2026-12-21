@@ -7,8 +7,10 @@ import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/bottom_sheet_picker.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
+import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class BuyDataScreen extends ConsumerStatefulWidget {
@@ -65,6 +67,25 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     return plans.first;
   }
 
+  String _dataTypeSubtitle(String type) {
+    switch (type) {
+      case 'SME':
+        return 'Best value wholesale data bundles • 30 days';
+      case 'Corporate Gifting':
+        return 'Fast, reliable corporate-routed data plans';
+      case 'Direct Gifting':
+        return 'Official carrier gifting bundles';
+      default:
+        return 'Available data bundles for ${_selectedNetwork.label}';
+    }
+  }
+
+  int _planCountForType(String type) {
+    return MockData.dataPlans
+        .where((p) => p.network == _selectedNetwork && p.category == type)
+        .length;
+  }
+
   void _syncDataTypeAndPlan(TelecomNetwork network, {String? preferredType}) {
     final types = _availableDataTypes(network);
     if (preferredType != null && types.contains(preferredType)) {
@@ -78,13 +99,22 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     _selectedPlanId = plans.isNotEmpty ? plans.first.id : null;
   }
 
-  void _submitPreviewOrder() {
+  Future<void> _submitPreviewOrder() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     final plan = _selectedPlan;
     if (plan == null) return;
 
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
+    final authorized = await showTransactionPinSheet(
+      context: context,
+      ref: ref,
+      title: '${plan.network.label} ${plan.volume} ${plan.category} Data',
+      recipient: phone,
+      amountNgn: plan.priceNgn,
+    );
+    if (!authorized || !mounted) return;
+
     final tx = ref
         .read(demoWalletProvider.notifier)
         .recordDemoPurchase(
@@ -204,39 +234,30 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
               ),
               SizedBox(height: context.rs(20)),
 
-              // 3. Select Data Type (SME / Corporate Gifting / Direct Gifting)
+              // 3. Select Data Type (Bottom Sheet Selector)
               Text(
                 '3. Select Data Type',
                 style: AppTextStyles.titleSmall(context),
               ),
               SizedBox(height: context.rs(10)),
-              DropdownButtonFormField<String>(
-                key: ValueKey('${_selectedNetwork.code}_$_selectedDataType'),
-                initialValue: _selectedDataType,
-                icon: const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.richMahogany,
-                ),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(
-                    Icons.layers_rounded,
-                    color: AppColors.richMahogany,
-                  ),
-                  hintText: 'Choose data type',
-                ),
-                items: dataTypes
-                    .map(
-                      (type) => DropdownMenuItem<String>(
-                        value: type,
-                        child: Text(
-                          type,
-                          style: AppTextStyles.titleSmall(context),
-                        ),
-                      ),
-                    )
-                    .toList(),
+              BottomSheetPickerField<String>(
+                key: const Key('data_type_picker_field'),
+                value: _selectedDataType,
+                sheetTitle: 'Select ${_selectedNetwork.label} Data Type',
+                sheetSubtitle:
+                    'Choose the bundle type to see available data plans.',
+                hintText: 'Choose data type',
+                prefixIcon: Icons.layers_rounded,
+                options: dataTypes.map((type) {
+                  final count = _planCountForType(type);
+                  return BottomSheetOption<String>(
+                    value: type,
+                    title: type,
+                    subtitle: _dataTypeSubtitle(type),
+                    badge: '$count ${count == 1 ? 'plan' : 'plans'}',
+                  );
+                }).toList(),
                 onChanged: (value) {
-                  if (value == null) return;
                   setState(() {
                     _syncDataTypeAndPlan(
                       _selectedNetwork,
@@ -244,41 +265,6 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                     );
                   });
                 },
-              ),
-              SizedBox(height: context.rs(10)),
-              Wrap(
-                spacing: context.rs(8),
-                runSpacing: context.rs(8),
-                children: dataTypes.map((type) {
-                  final isActive = type == _selectedDataType;
-                  return ChoiceChip(
-                    label: Text(
-                      type,
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: isActive
-                            ? AppColors.pureWhite
-                            : AppColors.textPrimary,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    selected: isActive,
-                    selectedColor: AppColors.richMahogany,
-                    backgroundColor: AppColors.pureWhite,
-                    side: BorderSide(
-                      color: isActive
-                          ? AppColors.richMahogany
-                          : AppColors.warmBorder,
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        _syncDataTypeAndPlan(
-                          _selectedNetwork,
-                          preferredType: type,
-                        );
-                      });
-                    },
-                  );
-                }).toList(),
               ),
               SizedBox(height: context.rs(20)),
 

@@ -9,6 +9,7 @@ import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/cable_badge.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
+import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 /// BankAura-compatible Cable TV subscription screen for DStv, GOtv, and StarTimes.
@@ -94,7 +95,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
     });
   }
 
-  void _submitCableOrder() {
+  Future<void> _submitCableOrder() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     final plan = _selectedPlan;
@@ -104,6 +105,15 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
     if (_verifiedCardNumber != card) {
       _verifySmartcard();
     }
+
+    final authorized = await showTransactionPinSheet(
+      context: context,
+      ref: ref,
+      title: plan.name,
+      recipient: '${_selectedProvider.label} • $card',
+      amountNgn: plan.priceNgn,
+    );
+    if (!authorized || !mounted) return;
 
     final tx = ref
         .read(demoWalletProvider.notifier)

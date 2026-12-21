@@ -5,6 +5,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dynovas_data/app.dart';
 import 'package:dynovas_data/core/utils/app_text_styles.dart';
+import 'package:dynovas_data/features/auth/providers/auth_provider.dart';
+import 'package:dynovas_data/features/auth/services/biometric_auth_service.dart';
+
+class _FakeBiometricService extends BiometricAuthService {
+  _FakeBiometricService({this.shouldSucceed = true});
+
+  final bool shouldSucceed;
+  int authCalls = 0;
+
+  @override
+  Future<BiometricAvailability> checkAvailability() async {
+    return const BiometricAvailability(
+      isDeviceSupported: true,
+      canCheckBiometrics: true,
+      hasFaceId: true,
+      hasFingerprint: true,
+    );
+  }
+
+  @override
+  Future<BiometricAuthResult> authenticate({required String reason}) async {
+    authCalls += 1;
+    if (shouldSucceed) {
+      return const BiometricAuthResult(success: true);
+    }
+    return const BiometricAuthResult(
+      success: false,
+      message: 'Biometric verification was cancelled.',
+    );
+  }
+}
+
+Future<void> _enterPin(WidgetTester tester, String pin) async {
+  for (final digit in pin.split('')) {
+    final key = find.byKey(Key('pin_key_$digit'));
+    await tester.ensureVisible(key);
+    await tester.tap(key);
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUp(() {
@@ -19,7 +60,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ProviderScope(child: DynovasDataApp()));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [
+          biometricAuthServiceProvider.overrideWithValue(
+            _FakeBiometricService(),
+          ),
+        ],
+        child: const DynovasDataApp(),
+      ));
 
     // Splash renders
     expect(find.textContaining('Dynovas Integrated Limited'), findsOneWidget);
@@ -31,8 +79,28 @@ void main() {
     // Onboarding Slide 1 visible
     expect(find.text('Instant Mobile Data & Airtime Top-Up'), findsOneWidget);
 
-    // Skip to Home shell
+    // Skip to Login screen (no guest mode allowed), sign in with credentials -> Home
     await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to Dynovas Data'), findsOneWidget);
+    expect(find.textContaining('Guest'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('login_identifier_field')),
+      'tester@dynovasdata.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_password_field')),
+      'password123',
+    );
+    final loginSubmit = find.byKey(const Key('login_submit_btn'));
+    await tester.scrollUntilVisible(
+      loginSubmit,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(loginSubmit);
     await tester.pumpAndSettle();
 
     // Home preview shell visible
@@ -49,9 +117,21 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      SharedPreferences.setMockInitialValues({'dynovas_onboarding_seen': true});
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
 
-      await tester.pumpWidget(const ProviderScope(child: DynovasDataApp()));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          biometricAuthServiceProvider.overrideWithValue(
+            _FakeBiometricService(),
+          ),
+        ],
+        child: const DynovasDataApp(),
+      ));
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
@@ -63,8 +143,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Buy Mobile Data'), findsOneWidget);
 
+      // Verify Data Type selector uses a BottomSheet instead of a Dropdown
+      expect(find.byType(DropdownButton<String>), findsNothing);
+      final dataTypeField = find.byKey(const Key('data_type_picker_field'));
+      await tester.ensureVisible(dataTypeField);
+      await tester.pumpAndSettle();
+      await tester.tap(dataTypeField);
+      await tester.pumpAndSettle();
+      expect(find.text('Select MTN Data Type'), findsOneWidget);
+
+      await tester.tap(find.text('Corporate Gifting'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select MTN Data Type'), findsNothing);
+      expect(find.text('Corporate Gifting'), findsWidgets);
+
       // Fill sample number & submit
-      await tester.tap(find.text('Sample'));
+      final sampleBtn = find.text('Sample');
+      await tester.scrollUntilVisible(
+        sampleBtn,
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(sampleBtn);
       await tester.pumpAndSettle();
 
       final submitBtn = find.textContaining('Test Data Purchase');
@@ -76,6 +177,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
+
+      // Transaction PIN bottom sheet opens — wrong PIN shows error, valid PIN succeeds
+      expect(find.text('Enter Transaction PIN'), findsOneWidget);
+      await _enterPin(tester, '9999');
+      expect(find.textContaining('Incorrect Transaction PIN'), findsOneWidget);
+      await _enterPin(tester, '1234');
 
       // Auto-scrolled to top — demo confirmation banner appears cleanly
       expect(find.textContaining('Preview Order Recorded'), findsOneWidget);
@@ -121,4 +228,341 @@ void main() {
     // Clamped so tablets never blow up font sizes
     expect(tablet, lessThanOrEqualTo(16.0 * 1.18 + 0.01));
   });
+
+  testWidgets(
+    'Electricity (NEPA) BankAura flow picks DisCo & Meter Type via bottom sheets and verifies meter',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          biometricAuthServiceProvider.overrideWithValue(
+            _FakeBiometricService(),
+          ),
+        ],
+        child: const DynovasDataApp(),
+      ));
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Navigate to Pay Electricity from Home grid
+      final electricityTile = find.text('Pay Electricity');
+      await tester.ensureVisible(electricityTile);
+      await tester.pumpAndSettle();
+      await tester.tap(electricityTile);
+      await tester.pumpAndSettle();
+      expect(find.text('Pay Electricity (NEPA)'), findsOneWidget);
+
+      // Select DisCo via BottomSheet (switch KEDCO -> IKEDC)
+      await tester.tap(find.byKey(const Key('electricity_disco_picker')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Electricity DisCo'), findsOneWidget);
+      await tester.tap(find.text('IKEDC — Ikeja Electric'));
+      await tester.pumpAndSettle();
+      expect(find.text('IKEDC — Ikeja Electric'), findsOneWidget);
+
+      // Select Meter Type via BottomSheet (confirm Prepaid / Postpaid options)
+      await tester.tap(find.byKey(const Key('electricity_meter_type_picker')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Meter Type'), findsOneWidget);
+      await tester.tap(find.text('Postpaid Meter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Postpaid Meter'), findsOneWidget);
+
+      // Fill sample meter (auto-verifies)
+      final sampleMeterBtn = find.text('Sample').first;
+      await tester.ensureVisible(sampleMeterBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(sampleMeterBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Meter Verified (Preview)'), findsOneWidget);
+
+      // Fill customer phone & submit
+      final phoneSampleBtn = find.byKey(const Key('electricity_phone_sample'));
+      await tester.scrollUntilVisible(
+        phoneSampleBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(phoneSampleBtn);
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.textContaining('Test Electricity Payment');
+      await tester.scrollUntilVisible(
+        submitBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter Transaction PIN'), findsOneWidget);
+      await _enterPin(tester, '1234');
+
+      expect(find.textContaining('Preview Payment Recorded'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Exam PINs BankAura flow handles WAEC quantity, JAMB profile code, and generates preview PIN',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          biometricAuthServiceProvider.overrideWithValue(
+            _FakeBiometricService(),
+          ),
+        ],
+        child: const DynovasDataApp(),
+      ));
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Open Exam PINs from Home
+      final examTile = find.text('Exam PINs');
+      await tester.ensureVisible(examTile);
+      await tester.pumpAndSettle();
+      await tester.tap(examTile);
+      await tester.pumpAndSettle();
+      expect(find.text('Exam PINs & Tokens'), findsOneWidget);
+
+      // Default WAEC does NOT show JAMB profile code field
+      expect(find.byKey(const Key('jamb_profile_code_field')), findsNothing);
+
+      // Switch to JAMB via BottomSheet -> Profile Code field appears
+      await tester.tap(find.byKey(const Key('exam_body_picker')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('JAMB e-PIN (UTME / DE)'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('jamb_profile_code_field')), findsOneWidget);
+
+      // Fill sample JAMB profile code (auto-verifies) + phone + submit
+      await tester.tap(find.byKey(const Key('jamb_profile_sample')));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile Verified (Preview)'), findsOneWidget);
+
+      final phoneSample = find.byKey(const Key('jamb_phone_sample'));
+      await tester.scrollUntilVisible(
+        phoneSample,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(phoneSample);
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.textContaining('Test Exam PIN Purchase');
+      await tester.scrollUntilVisible(
+        submitBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter Transaction PIN'), findsOneWidget);
+      await _enterPin(tester, '1234');
+
+      expect(find.textContaining('Preview PIN Generated'), findsOneWidget);
+      expect(find.textContaining('PIN #1:'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Fund Wallet supports Virtual Bank & Gateway bottom sheets and credits balance',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          biometricAuthServiceProvider.overrideWithValue(
+            _FakeBiometricService(),
+          ),
+        ],
+        child: const DynovasDataApp(),
+      ));
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Open Fund Wallet from Home
+      await tester.tap(find.text('Fund Wallet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Available Wallet Balance'), findsOneWidget);
+      expect(find.text('₦12,500'), findsOneWidget);
+
+      // Switch Virtual Bank via BottomSheet (Moniepoint -> Wema Bank)
+      await tester.tap(find.byKey(const Key('virtual_bank_picker')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Virtual Bank'), findsOneWidget);
+      await tester.tap(find.text('Wema Bank'));
+      await tester.pumpAndSettle();
+      expect(find.text('7821 049 365'), findsOneWidget);
+
+      // Switch to Card / Online tab & pick Paystack via BottomSheet
+      await tester.tap(find.byKey(const Key('funding_tab_online')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('funding_gateway_picker')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Payment Gateway'), findsOneWidget);
+      await tester.tap(find.text('Paystack Card / USSD'));
+      await tester.pumpAndSettle();
+
+      // Submit default ₦5,000 preview deposit -> balance becomes ₦17,500
+      final submitBtn = find.byKey(const Key('submit_online_funding_btn'));
+      await tester.scrollUntilVisible(
+        submitBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Preview Deposit Recorded'), findsOneWidget);
+      expect(find.text('₦17,500'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Auth flow supports Sign Up, Sign Out, and Fingerprint / Face ID login',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeBiometrics = _FakeBiometricService(shouldSucceed: true);
+      SharedPreferences.setMockInitialValues({'dynovas_onboarding_seen': true});
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Lands on Login screen
+      expect(find.text('Sign In to Dynovas Data'), findsOneWidget);
+
+      // Navigate to Sign Up
+      final signupNavBtn = find.byKey(const Key('go_to_signup_btn'));
+      await tester.scrollUntilVisible(
+        signupNavBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(signupNavBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Join Dynovas Data'), findsOneWidget);
+
+      // Fill registration form (biometric toggle defaults ON)
+      await tester.enterText(
+        find.byKey(const Key('signup_fullname_field')),
+        'Anas Sadiq',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_username_field')),
+        'anas_dynovas',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_email_field')),
+        'anas@dynovasdata.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_phone_field')),
+        '08031234567',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_password_field')),
+        'secret123',
+      );
+      await tester.enterText(
+        find.byKey(const Key('signup_confirm_password_field')),
+        'secret123',
+      );
+
+      final signupSubmit = find.byKey(const Key('signup_submit_btn'));
+      await tester.scrollUntilVisible(
+        signupSubmit,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(signupSubmit);
+      await tester.pumpAndSettle();
+
+      // Signed in -> Home visible
+      expect(find.text('Wallet Balance'), findsOneWidget);
+
+      // Open Profile tab -> verify user name & Sign Out
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anas Sadiq'), findsOneWidget);
+
+      final signOutTile = find.byKey(const Key('profile_auth_action_tile'));
+      await tester.scrollUntilVisible(
+        signOutTile,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(signOutTile);
+      await tester.pumpAndSettle();
+
+      // Back on Login screen with personalized greeting + biometric sign-in ready
+      expect(find.text('Welcome back, Anas'), findsOneWidget);
+
+      final biometricBtn = find.byKey(const Key('login_biometric_btn'));
+      await tester.scrollUntilVisible(
+        biometricBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(biometricBtn);
+      await tester.pumpAndSettle();
+
+      expect(fakeBiometrics.authCalls, equals(1));
+      expect(find.text('Wallet Balance'), findsOneWidget);
+    },
+  );
 }

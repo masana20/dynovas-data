@@ -9,6 +9,7 @@ import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
+import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class BuyAirtimeScreen extends ConsumerStatefulWidget {
@@ -55,12 +56,21 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
     });
   }
 
-  void _submitPreviewAirtime() {
+  Future<void> _submitPreviewAirtime() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
+
+    final authorized = await showTransactionPinSheet(
+      context: context,
+      ref: ref,
+      title: '${_selectedNetwork.label} Airtime Top-Up',
+      recipient: phone,
+      amountNgn: amount,
+    );
+    if (!authorized || !mounted) return;
 
     final tx = ref
         .read(demoWalletProvider.notifier)

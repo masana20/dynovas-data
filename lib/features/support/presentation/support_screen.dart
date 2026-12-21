@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
@@ -18,73 +19,62 @@ class SupportScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Support & About')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: context.pagePadding,
           children: [
             // Brand card
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.all(context.rs(20)),
                 child: Column(
                   children: [
                     Image.asset(
                       'assets/images/dynovas_data_logo.png',
-                      height: 54,
+                      height: context.rs(54),
                       fit: BoxFit.contain,
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
+                    SizedBox(height: context.rs(12)),
+                    Text(
                       'Fast Mobile Data, Airtime & Utility Payments',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: DynovasColors.charcoal,
-                      ),
+                      style: AppTextStyles.titleSmall(context),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'By ${ApiConfig.companyName} • Version 1.0.0+1',
+                    Text(
+                      'By ${ApiConfig.companyName} • Version 1.0.0',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: DynovasColors.charcoalMuted,
-                      ),
+                      style: AppTextStyles.labelSmall(context),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: context.rs(14)),
 
             const DemoModeBanner(
               title: 'Closed Testing Preview Build',
               message:
-                  'This preview release allows testers to evaluate navigation, branding, and top-up screens offline. ${ApiConfig.demoBannerMessage}',
+                  'This preview release allows testers to evaluate navigation, branding, security, and top-up screens offline. ${ApiConfig.demoBannerMessage}',
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: context.rs(20)),
 
-            const Text(
-              'Help & Contact',
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: DynovasColors.charcoal,
-              ),
-            ),
-            const SizedBox(height: 10),
+            Text('Help & Contact', style: AppTextStyles.titleMedium(context)),
+            SizedBox(height: context.rs(10)),
             Card(
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(
                       Icons.email_outlined,
-                      color: DynovasColors.royalBlue,
+                      color: AppColors.richMahogany,
                     ),
-                    title: const Text(
+                    title: Text(
                       'Support Email',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    subtitle: const Text(ApiConfig.supportEmail),
+                    subtitle: Text(
+                      ApiConfig.supportEmail,
+                      style: AppTextStyles.bodySmall(context),
+                    ),
                     trailing: const Icon(Icons.copy_rounded, size: 18),
                     onTap: () {
                       Clipboard.setData(
@@ -97,105 +87,98 @@ class SupportScreen extends ConsumerWidget {
                       );
                     },
                   ),
-                  const Divider(height: 1, color: DynovasColors.borderSubtle),
+                  const Divider(height: 1, color: AppColors.warmBorder),
                   ListTile(
                     leading: const Icon(
                       Icons.access_time_rounded,
-                      color: DynovasColors.brandGreen,
+                      color: AppColors.ctaCopper,
                     ),
-                    title: const Text(
+                    title: Text(
                       'Service Availability',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    subtitle: const Text(
+                    subtitle: Text(
                       'Automated 24/7 delivery once live backend is connected',
+                      style: AppTextStyles.bodySmall(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: context.rs(20)),
 
-            const Text(
+            Text(
               'Frequently Asked Questions',
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: DynovasColors.charcoal,
-              ),
+              style: AppTextStyles.titleMedium(context),
             ),
-            const SizedBox(height: 10),
-            const Card(
+            SizedBox(height: context.rs(10)),
+            Card(
               child: Column(
                 children: [
                   ExpansionTile(
                     title: Text(
                       'Are purchases in this build charged?',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     children: [
                       Text(
                         'No. This preview build runs strictly on local mock data so testers can evaluate the interface safely. No real funds are charged.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: DynovasColors.charcoalMuted,
-                        ),
+                        style: AppTextStyles.bodySmall(context),
                       ),
                     ],
                   ),
-                  Divider(height: 1, color: DynovasColors.borderSubtle),
+                  const Divider(height: 1, color: AppColors.warmBorder),
                   ExpansionTile(
                     title: Text(
-                      'Which networks are supported?',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
+                      'Which services are supported?',
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                     children: [
                       Text(
-                        'Dynovas Data supports MTN, Airtel, Glo, and 9mobile for data and airtime, along with DStv, GOtv, Startimes, and major electricity DisCos.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: DynovasColors.charcoalMuted,
-                        ),
+                        'Dynovas Data supports MTN, Airtel, Glo, and 9mobile data & airtime, DStv, GOtv & StarTimes Cable TV, all 11 Nigerian Electricity DisCos, and WAEC, NECO, NABTEB & JAMB Exam PINs.',
+                        style: AppTextStyles.bodySmall(context),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 1, color: AppColors.warmBorder),
+                  ExpansionTile(
+                    title: Text(
+                      'How do I secure my wallet?',
+                      style: AppTextStyles.titleSmall(context),
+                    ),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    children: [
+                      Text(
+                        'Every purchase requires your 4-digit Transaction PIN or Fingerprint / Touch ID / Face ID. You can manage both anytime in Profile → Security & Sign-In.',
+                        style: AppTextStyles.bodySmall(context),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: context.rs(20)),
 
-            const Text(
-              'Tester Tools',
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-                color: DynovasColors.charcoal,
-              ),
-            ),
-            const SizedBox(height: 10),
+            Text('Tester Tools', style: AppTextStyles.titleMedium(context)),
+            SizedBox(height: context.rs(10)),
             Card(
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(
                       Icons.slideshow_rounded,
-                      color: DynovasColors.skyCyan,
+                      color: AppColors.richMahogany,
                     ),
-                    title: const Text(
+                    title: Text(
                       'Replay Onboarding',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    subtitle: const Text('Review the 3-slide welcome flow'),
+                    subtitle: Text(
+                      'Review the 3-slide welcome flow',
+                      style: AppTextStyles.bodySmall(context),
+                    ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
                       await ref.read(onboardingRepositoryProvider).reset();
@@ -203,17 +186,20 @@ class SupportScreen extends ConsumerWidget {
                       context.go('/onboarding');
                     },
                   ),
-                  const Divider(height: 1, color: DynovasColors.borderSubtle),
+                  const Divider(height: 1, color: AppColors.warmBorder),
                   ListTile(
                     leading: const Icon(
                       Icons.refresh_rounded,
-                      color: DynovasColors.goldenAmber,
+                      color: AppColors.ctaCopper,
                     ),
-                    title: const Text(
+                    title: Text(
                       'Reset Demo Wallet & History',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: AppTextStyles.titleSmall(context),
                     ),
-                    subtitle: const Text('Restore initial preview sample data'),
+                    subtitle: Text(
+                      'Restore initial preview sample data',
+                      style: AppTextStyles.bodySmall(context),
+                    ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () {
                       ref.read(demoWalletProvider.notifier).resetDemoData();

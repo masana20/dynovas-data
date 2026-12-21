@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../home/providers/demo_wallet_provider.dart';
@@ -23,6 +25,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     'Data',
     'Airtime',
     'Utilities',
+    'Exams',
     'Wallet',
   ];
 
@@ -35,6 +38,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       case 'Utilities':
         return tx.category == TransactionCategory.cable ||
             tx.category == TransactionCategory.electricity;
+      case 'Exams':
+        return tx.category == TransactionCategory.exam;
       case 'Wallet':
         return tx.category == TransactionCategory.funding;
       default:
@@ -73,19 +78,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   return ChoiceChip(
                     label: Text(
                       label,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                        color: active ? Colors.white : DynovasColors.charcoal,
-                      ),
+                      style: AppTextStyles.labelMedium(
+                        context,
+                        color: active ? Colors.white : AppColors.textPrimary,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                     selected: active,
-                    selectedColor: DynovasColors.royalBlue,
-                    backgroundColor: DynovasColors.surfaceWhite,
+                    selectedColor: AppColors.richMahogany,
+                    backgroundColor: AppColors.pureWhite,
                     side: BorderSide(
                       color: active
-                          ? DynovasColors.royalBlue
-                          : DynovasColors.borderSubtle,
+                          ? AppColors.richMahogany
+                          : AppColors.warmBorder,
                     ),
                     onSelected: (_) => setState(() => _selectedFilter = label),
                   );
@@ -95,24 +99,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             const SizedBox(height: 12),
             Expanded(
               child: filtered.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Padding(
-                        padding: EdgeInsets.all(32),
+                        padding: EdgeInsets.all(context.rs(32)),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.receipt_long_rounded,
                               size: 48,
-                              color: DynovasColors.charcoalMuted,
+                              color: AppColors.textSecondary,
                             ),
-                            SizedBox(height: 12),
+                            const SizedBox(height: 12),
                             Text(
                               'No preview transactions in this category yet.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: DynovasColors.charcoalMuted,
-                                fontWeight: FontWeight.w600,
+                              style: AppTextStyles.bodyMedium(
+                                context,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -162,6 +166,8 @@ class TransactionListTile extends StatelessWidget {
         return Icons.tv_rounded;
       case TransactionCategory.electricity:
         return Icons.bolt_rounded;
+      case TransactionCategory.exam:
+        return Icons.school_rounded;
       case TransactionCategory.funding:
         return Icons.account_balance_wallet_rounded;
     }
@@ -170,15 +176,17 @@ class TransactionListTile extends StatelessWidget {
   Color _colorFor(TransactionCategory cat) {
     switch (cat) {
       case TransactionCategory.data:
-        return DynovasColors.royalBlue;
+        return AppColors.richMahogany;
       case TransactionCategory.airtime:
-        return DynovasColors.brandGreen;
+        return AppColors.ctaCopper;
       case TransactionCategory.cable:
-        return DynovasColors.skyCyan;
+        return AppColors.darkChocolate;
       case TransactionCategory.electricity:
-        return DynovasColors.goldenAmber;
+        return AppColors.warmCaramel;
+      case TransactionCategory.exam:
+        return AppColors.burntCopper;
       case TransactionCategory.funding:
-        return DynovasColors.brandGreen;
+        return AppColors.success;
     }
   }
 
@@ -203,11 +211,7 @@ class TransactionListTile extends StatelessWidget {
         transaction.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 14,
-          color: DynovasColors.charcoal,
-        ),
+        style: AppTextStyles.titleSmall(context),
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 3),
@@ -215,10 +219,7 @@ class TransactionListTile extends StatelessWidget {
           '${transaction.recipient} • ${DynovasFormatters.shortDate(transaction.timestamp)}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 12,
-            color: DynovasColors.charcoalMuted,
-          ),
+          style: AppTextStyles.labelSmall(context),
         ),
       ),
       trailing: Column(
@@ -227,27 +228,24 @@ class TransactionListTile extends StatelessWidget {
         children: [
           Text(
             '${isCredit ? '+' : '-'}${DynovasFormatters.ngn(transaction.amountNgn)}',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-              color: isCredit
-                  ? DynovasColors.brandGreen
-                  : DynovasColors.charcoal,
+            style: AppTextStyles.price(
+              context,
+              baseSize: 14,
+              color: isCredit ? AppColors.success : AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: DynovasColors.surfaceTint,
+              color: AppColors.warmCream,
               borderRadius: BorderRadius.circular(99),
             ),
             child: Text(
               transaction.status,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: DynovasColors.royalBlue,
+              style: AppTextStyles.badge(
+                context,
+                color: AppColors.richMahogany,
               ),
             ),
           ),
@@ -261,7 +259,7 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    backgroundColor: DynovasColors.surfaceWhite,
+    backgroundColor: AppColors.pureWhite,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -276,13 +274,9 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Preview Receipt',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: DynovasColors.charcoal,
-                    ),
+                    style: AppTextStyles.headlineSmall(context),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -290,16 +284,15 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: DynovasColors.brandGreen.withValues(alpha: 0.14),
+                      color: AppColors.success.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
                       tx.status,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: DynovasColors.brandGreen,
-                      ),
+                      style: AppTextStyles.labelMedium(
+                        context,
+                        color: AppColors.success,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -323,9 +316,36 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
                 message: ApiConfig.demoBannerMessage,
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => Navigator.of(sheetCtx).pop(),
-                child: const Text('Close Receipt'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text:
+                                'Dynovas Data Receipt | ${tx.title} | ${DynovasFormatters.ngn(tx.amountNgn)} | Ref: ${tx.reference}',
+                          ),
+                        );
+                        Navigator.of(sheetCtx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Receipt reference copied.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text('Copy Ref'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -348,23 +368,13 @@ class _ReceiptRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              color: DynovasColors.charcoalMuted,
-            ),
-          ),
+          Text(label, style: AppTextStyles.bodySmall(context)),
           const SizedBox(width: 12),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: DynovasColors.charcoal,
-              ),
+              style: AppTextStyles.titleSmall(context),
             ),
           ),
         ],

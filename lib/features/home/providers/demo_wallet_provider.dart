@@ -71,14 +71,18 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
     return tx;
   }
 
-  DemoTransaction recordDemoFunding(int amountNgn) {
+  DemoTransaction recordDemoFunding(
+    int amountNgn, {
+    String title = 'Wallet Funding (Preview)',
+    String provider = 'Preview Credit',
+  }) {
     _seq += 1;
     final now = DateTime.now();
     final tx = DemoTransaction(
       id: 'tx_fund_$_seq',
-      title: 'Demo Wallet Top-Up',
+      title: title,
       recipient: 'Dynovas Wallet',
-      provider: 'Preview Credit',
+      provider: provider,
       amountNgn: amountNgn,
       category: TransactionCategory.funding,
       timestamp: now,

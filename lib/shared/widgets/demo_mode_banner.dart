@@ -57,19 +57,14 @@ class DemoModeBanner extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: iconColor,
-                  ),
+                  style: AppTextStyles.labelLarge(context, color: iconColor),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   message,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.35,
-                    color: DynovasColors.charcoal,
+                  style: AppTextStyles.bodySmall(
+                    context,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],

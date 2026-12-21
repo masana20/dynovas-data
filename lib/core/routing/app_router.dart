@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/presentation/main_shell_screen.dart';
@@ -12,7 +14,9 @@ import '../../features/support/presentation/support_screen.dart';
 import '../../features/topup/presentation/buy_airtime_screen.dart';
 import '../../features/topup/presentation/buy_data_screen.dart';
 import '../../features/topup/presentation/cable_tv_screen.dart';
-import '../../features/topup/presentation/utility_preview_screen.dart';
+import '../../features/topup/presentation/electricity_screen.dart';
+import '../../features/topup/presentation/exam_pin_screen.dart';
+import '../../features/wallet/presentation/fund_wallet_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -30,6 +34,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/onboarding',
         name: 'onboarding',
         builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/signup',
+        name: 'signup',
+        builder: (context, state) => const SignUpScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -98,9 +112,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/electricity',
         name: 'electricity',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const UtilityPreviewScreen(
-          serviceType: UtilityServiceType.electricity,
-        ),
+        builder: (context, state) => const ElectricityScreen(),
+      ),
+      GoRoute(
+        path: '/exam-pin',
+        name: 'exam-pin',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ExamPinScreen(),
+      ),
+      GoRoute(
+        path: '/fund-wallet',
+        name: 'fund-wallet',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const FundWalletScreen(),
       ),
     ],
   );

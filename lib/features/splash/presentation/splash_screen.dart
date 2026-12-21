@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -57,8 +59,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       final completed = await ref
           .read(onboardingRepositoryProvider)
           .hasCompletedOnboarding();
+      await ref.read(authProvider.notifier).initialize();
       if (!mounted) return;
-      context.go(completed ? '/home' : '/onboarding');
+      if (!completed) {
+        context.go('/onboarding');
+        return;
+      }
+      final auth = ref.read(authProvider);
+      context.go(auth.isAuthenticated ? '/home' : '/login');
     });
   }
 
@@ -72,7 +80,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: DynovasColors.scaffoldBackground,
+      backgroundColor: AppColors.warmCream,
       body: SafeArea(
         child: Stack(
           children: [
@@ -85,7 +93,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 height: 240,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: DynovasColors.skyCyan.withValues(alpha: 0.08),
+                  color: AppColors.warmCaramel.withValues(alpha: 0.14),
                 ),
               ),
             ),
@@ -97,13 +105,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 height: 260,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: DynovasColors.brandGreen.withValues(alpha: 0.07),
+                  color: AppColors.burntCopper.withValues(alpha: 0.10),
                 ),
               ),
             ),
             Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
+                padding: EdgeInsets.symmetric(horizontal: context.rs(28)),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -113,12 +121,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         scale: _scaleAnimation,
                         child: Image.asset(
                           'assets/images/dynovas_data_logo.png',
-                          width: 285,
+                          width: context.rs(275),
                           fit: BoxFit.contain,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: context.rs(24)),
                     FadeTransition(
                       opacity: _fadeAnimation,
                       child: SlideTransition(
@@ -127,7 +135,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                           width: 140,
                           height: 4,
                           decoration: BoxDecoration(
-                            gradient: DynovasColors.spectrumGradient,
+                            gradient: AppColors.ctaGradient,
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
@@ -152,7 +160,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       child: CircularProgressIndicator(
                         strokeWidth: 2.4,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          DynovasColors.royalBlue,
+                          AppColors.richMahogany,
                         ),
                       ),
                     ),
@@ -160,11 +168,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     Text(
                       'Powered by ${ApiConfig.companyName}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: DynovasColors.charcoalMuted,
-                      ),
+                      style: AppTextStyles.labelSmall(context),
                     ),
                   ],
                 ),

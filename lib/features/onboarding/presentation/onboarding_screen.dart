@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
 import '../providers/onboarding_provider.dart';
 
 class _OnboardingSlideData {
@@ -43,29 +44,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       description:
           'Stay connected across MTN, Airtel, Glo, and 9mobile with affordable SME, Corporate, and Direct data bundles delivered in seconds.',
       icon: Icons.wifi_tethering_rounded,
-      primaryAccent: DynovasColors.royalBlue,
-      secondaryAccent: DynovasColors.skyCyan,
+      primaryAccent: AppColors.richMahogany,
+      secondaryAccent: AppColors.ctaCopper,
       highlights: ['MTN', 'Airtel', 'Glo', '9mobile'],
     ),
     _OnboardingSlideData(
       tag: 'SMART WALLET',
       title: 'Fast, Secure Wallet & Utility Payments',
       description:
-          'Manage your balance in one clean dashboard and settle Cable TV subscriptions and Electricity bills without queues or stress.',
+          'Manage your balance with automated virtual accounts and settle Cable TV, NEPA Electricity, and Exam PINs without queues or stress.',
       icon: Icons.account_balance_wallet_rounded,
-      primaryAccent: DynovasColors.brandGreen,
-      secondaryAccent: DynovasColors.skyCyan,
-      highlights: ['Wallet Preview', 'Cable TV', 'Electricity'],
+      primaryAccent: AppColors.burntCopper,
+      secondaryAccent: AppColors.warmCaramel,
+      highlights: ['Cable TV', 'Electricity', 'Exam PINs'],
     ),
     _OnboardingSlideData(
-      tag: 'ALWAYS ON',
-      title: 'Reliable 24/7 Delivery & Transparent History',
+      tag: 'BIOMETRIC SECURITY',
+      title: 'Reliable 24/7 Delivery & Protected Wallet',
       description:
-          'Track every purchase with clear receipts, instant status updates, and dedicated customer support whenever you need help.',
+          'Sign in with Fingerprint, Touch ID, or Face ID, confirm every purchase with your 4-digit PIN, and track clear instant receipts.',
       icon: Icons.verified_user_rounded,
-      primaryAccent: DynovasColors.goldenAmber,
-      secondaryAccent: DynovasColors.royalBlue,
-      highlights: ['24/7 Automated', 'Instant Receipts', 'Clear History'],
+      primaryAccent: AppColors.darkChocolate,
+      secondaryAccent: AppColors.ctaCopper,
+      highlights: ['Biometric Login', '4-Digit PIN', 'Instant Receipts'],
     ),
   ];
 
@@ -78,7 +79,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _completeOnboarding() async {
     await ref.read(onboardingRepositoryProvider).markCompleted();
     if (!mounted) return;
-    context.go('/home');
+    context.go('/login');
   }
 
   void _nextSlide() {
@@ -97,7 +98,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final isLast = _currentPage == _slides.length - 1;
 
     return Scaffold(
-      backgroundColor: DynovasColors.scaffoldBackground,
+      backgroundColor: AppColors.warmSurfaceTint,
       body: SafeArea(
         child: Column(
           children: [
@@ -109,17 +110,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 children: [
                   Image.asset(
                     'assets/images/dynovas_data_logo_compact.png',
-                    height: 36,
+                    height: context.rs(36),
                     fit: BoxFit.contain,
                   ),
                   TextButton(
                     onPressed: _completeOnboarding,
-                    child: const Text(
+                    child: Text(
                       'Skip',
-                      style: TextStyle(
-                        color: DynovasColors.royalBlue,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                      style: AppTextStyles.labelLarge(
+                        context,
+                        color: AppColors.richMahogany,
                       ),
                     ),
                   ),
@@ -156,7 +156,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         decoration: BoxDecoration(
                           color: active
                               ? _slides[_currentPage].primaryAccent
-                              : DynovasColors.borderSubtle,
+                              : AppColors.warmBorder,
                           borderRadius: BorderRadius.circular(99),
                         ),
                       );
@@ -295,22 +295,15 @@ class _OnboardingSlideView extends StatelessWidget {
           Text(
             data.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              height: 1.22,
-              letterSpacing: -0.3,
-              color: DynovasColors.charcoal,
-            ),
+            style: AppTextStyles.headlineMedium(context),
           ),
           const SizedBox(height: 12),
           Text(
             data.description,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 14.5,
-              height: 1.55,
-              color: DynovasColors.charcoalMuted,
+            style: AppTextStyles.bodyMedium(
+              context,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
