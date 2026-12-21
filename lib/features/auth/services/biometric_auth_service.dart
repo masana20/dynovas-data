@@ -23,9 +23,7 @@ class BiometricAvailability {
   final bool hasFingerprint;
 
   bool get isReady =>
-      isDeviceSupported &&
-      canCheckBiometrics &&
-      (hasFaceId || hasFingerprint);
+      isDeviceSupported && canCheckBiometrics && (hasFaceId || hasFingerprint);
 
   String get primaryLabel {
     if (hasFaceId && hasFingerprint) return 'Face ID / Fingerprint';
@@ -103,8 +101,7 @@ class BiometricAuthService {
       if (!supported) {
         return const BiometricAuthResult(
           success: false,
-          message:
-              'Biometric authentication is not supported on this device.',
+          message: 'Biometric authentication is not supported on this device.',
         );
       }
 
@@ -147,7 +144,8 @@ class BiometricAuthService {
       }
       return BiometricAuthResult(
         success: false,
-        message: e.message ?? 'Biometric verification failed. Try password login.',
+        message:
+            e.message ?? 'Biometric verification failed. Try password login.',
       );
     } catch (_) {
       return const BiometricAuthResult(

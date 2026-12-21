@@ -276,7 +276,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
     }
     return _biometricService.authenticate(
-      reason: 'Confirm $summary with ${state.biometricAvailability.primaryLabel}',
+      reason:
+          'Confirm $summary with ${state.biometricAvailability.primaryLabel}',
     );
   }
 

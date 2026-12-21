@@ -290,7 +290,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           key: const Key('login_submit_btn'),
                           onPressed: _submitting ? null : _handlePasswordLogin,
                           icon: const Icon(Icons.login_rounded, size: 20),
-                          label: Text(_submitting ? 'Signing In...' : 'Sign In'),
+                          label: Text(
+                            _submitting ? 'Signing In...' : 'Sign In',
+                          ),
                         ),
                       ],
                     ),

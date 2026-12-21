@@ -35,9 +35,7 @@ Future<bool> showTransactionPinSheet({
 }
 
 /// Prompts the user to set or change their 4-digit Transaction PIN.
-Future<bool> showSetTransactionPinSheet({
-  required BuildContext context,
-}) async {
+Future<bool> showSetTransactionPinSheet({required BuildContext context}) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,

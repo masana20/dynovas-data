@@ -218,7 +218,8 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                     'Choose your NEPA / electricity distribution company.',
                 hintText: 'Choose distribution company',
                 enableSearch: true,
-                searchHint: 'Search DisCo or state (e.g. KEDCO, Kano, Ikeja)...',
+                searchHint:
+                    'Search DisCo or state (e.g. KEDCO, Kano, Ikeja)...',
                 options: ElectricityDisco.values
                     .map(
                       (disco) => BottomSheetOption<ElectricityDisco>(

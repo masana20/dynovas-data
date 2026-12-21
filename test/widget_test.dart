@@ -60,14 +60,16 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(ProviderScope(
+    await tester.pumpWidget(
+      ProviderScope(
         overrides: [
           biometricAuthServiceProvider.overrideWithValue(
             _FakeBiometricService(),
           ),
         ],
         child: const DynovasDataApp(),
-      ));
+      ),
+    );
 
     // Splash renders
     expect(find.textContaining('Dynovas Integrated Limited'), findsOneWidget);
@@ -124,14 +126,16 @@ void main() {
         'dynovas_auth_full_name': 'Dynovas Tester',
       });
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          biometricAuthServiceProvider.overrideWithValue(
-            _FakeBiometricService(),
-          ),
-        ],
-        child: const DynovasDataApp(),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(
+              _FakeBiometricService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
@@ -244,14 +248,16 @@ void main() {
         'dynovas_auth_full_name': 'Dynovas Tester',
       });
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          biometricAuthServiceProvider.overrideWithValue(
-            _FakeBiometricService(),
-          ),
-        ],
-        child: const DynovasDataApp(),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(
+              _FakeBiometricService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
@@ -330,14 +336,16 @@ void main() {
         'dynovas_auth_full_name': 'Dynovas Tester',
       });
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          biometricAuthServiceProvider.overrideWithValue(
-            _FakeBiometricService(),
-          ),
-        ],
-        child: const DynovasDataApp(),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(
+              _FakeBiometricService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
@@ -407,14 +415,16 @@ void main() {
         'dynovas_auth_full_name': 'Dynovas Tester',
       });
 
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          biometricAuthServiceProvider.overrideWithValue(
-            _FakeBiometricService(),
-          ),
-        ],
-        child: const DynovasDataApp(),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(
+              _FakeBiometricService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
