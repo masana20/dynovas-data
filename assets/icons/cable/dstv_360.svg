@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <radialGradient id="dstvBg" cx="35%" cy="28%" r="76%">
+      <stop offset="0%" stop-color="#19B5FE"/>
+      <stop offset="58%" stop-color="#0082C8"/>
+      <stop offset="100%" stop-color="#004C8C"/>
+    </radialGradient>
+  </defs>
+  <circle cx="180" cy="180" r="172" fill="url(#dstvBg)"/>
+  <circle cx="180" cy="180" r="164" fill="none" stroke="#FFFFFF" stroke-opacity="0.30" stroke-width="4"/>
+  <!-- Broadcast signal arcs above -->
+  <path d="M 142 118 A 48 48 0 0 1 218 118" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" opacity="0.9"/>
+  <path d="M 118 96 A 78 78 0 0 1 242 96" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" opacity="0.65"/>
+  <!-- Bold DStv wordmark -->
+  <text x="180" y="222" text-anchor="middle"
+        font-family="DejaVu Sans, Arial Black, sans-serif"
+        font-weight="900" font-size="96" letter-spacing="-2" fill="#FFFFFF">DStv</text>
+</svg>

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
@@ -22,13 +23,14 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   final _scrollController = ScrollController();
   final _phoneController = TextEditingController();
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
+  String _selectedDataType = 'SME';
   String? _selectedPlanId;
   DemoTransaction? _lastConfirmation;
 
   @override
   void initState() {
     super.initState();
-    _selectFirstPlanFor(_selectedNetwork);
+    _syncDataTypeAndPlan(_selectedNetwork);
   }
 
   @override
@@ -38,11 +40,24 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     super.dispose();
   }
 
-  List<DataPlan> get _plansForSelectedNetwork =>
-      MockData.dataPlans.where((p) => p.network == _selectedNetwork).toList();
+  List<String> _availableDataTypes(TelecomNetwork network) {
+    final seen = <String>[];
+    for (final plan in MockData.dataPlans) {
+      if (plan.network == network && !seen.contains(plan.category)) {
+        seen.add(plan.category);
+      }
+    }
+    return seen;
+  }
+
+  List<DataPlan> get _plansForSelection => MockData.dataPlans
+      .where(
+        (p) => p.network == _selectedNetwork && p.category == _selectedDataType,
+      )
+      .toList();
 
   DataPlan? get _selectedPlan {
-    final plans = _plansForSelectedNetwork;
+    final plans = _plansForSelection;
     if (plans.isEmpty) return null;
     for (final plan in plans) {
       if (plan.id == _selectedPlanId) return plan;
@@ -50,8 +65,16 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     return plans.first;
   }
 
-  void _selectFirstPlanFor(TelecomNetwork network) {
-    final plans = MockData.dataPlans.where((p) => p.network == network);
+  void _syncDataTypeAndPlan(TelecomNetwork network, {String? preferredType}) {
+    final types = _availableDataTypes(network);
+    if (preferredType != null && types.contains(preferredType)) {
+      _selectedDataType = preferredType;
+    } else if (!types.contains(_selectedDataType) && types.isNotEmpty) {
+      _selectedDataType = types.first;
+    }
+    final plans = MockData.dataPlans.where(
+      (p) => p.network == network && p.category == _selectedDataType,
+    );
     _selectedPlanId = plans.isNotEmpty ? plans.first.id : null;
   }
 
@@ -85,7 +108,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Preview recorded: ${plan.network.label} ${plan.volume} for $phone. ${ApiConfig.demoBannerMessage}',
+          'Preview recorded: ${plan.network.label} ${plan.volume} (${plan.category}) for $phone. ${ApiConfig.demoBannerMessage}',
         ),
       ),
     );
@@ -93,7 +116,8 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final plans = _plansForSelectedNetwork;
+    final dataTypes = _availableDataTypes(_selectedNetwork);
+    final plans = _plansForSelection;
     final selectedPlan = _selectedPlan;
     final wallet = ref.watch(demoWalletProvider);
 
@@ -104,7 +128,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
           key: _formKey,
           child: ListView(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: context.pagePadding,
             children: [
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
@@ -116,44 +140,38 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                       '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}). '
                       '${ApiConfig.demoBannerMessage}',
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: context.rs(16)),
               ] else ...[
                 const DemoModeBanner(
                   title: 'Data Top-Up Preview',
                   message: ApiConfig.demoBannerMessage,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: context.rs(16)),
               ],
 
-              const Text(
+              // 1. Select Network
+              Text(
                 '1. Select Network',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DynovasColors.charcoal,
-                ),
+                style: AppTextStyles.titleSmall(context),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.rs(10)),
               NetworkSelectorRow(
                 selected: _selectedNetwork,
                 onSelected: (network) {
                   setState(() {
                     _selectedNetwork = network;
-                    _selectFirstPlanFor(network);
+                    _syncDataTypeAndPlan(network);
                   });
                 },
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: context.rs(20)),
 
-              const Text(
+              // 2. Recipient Phone Number
+              Text(
                 '2. Recipient Phone Number',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DynovasColors.charcoal,
-                ),
+                style: AppTextStyles.titleSmall(context),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.rs(10)),
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
@@ -168,61 +186,132 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                       '${_selectedNetwork.label} prefixes: ${_selectedNetwork.samplePrefixes}',
                   prefixIcon: const Icon(
                     Icons.phone_rounded,
-                    color: DynovasColors.royalBlue,
+                    color: AppColors.richMahogany,
                   ),
                   suffixIcon: TextButton(
                     onPressed: () {
                       _phoneController.text = '08031234567';
                     },
-                    child: const Text(
+                    child: Text(
                       'Sample',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
+                      style: AppTextStyles.labelMedium(
+                        context,
+                        color: AppColors.richMahogany,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
+              SizedBox(height: context.rs(20)),
 
+              // 3. Select Data Type (SME / Corporate Gifting / Direct Gifting)
+              Text(
+                '3. Select Data Type',
+                style: AppTextStyles.titleSmall(context),
+              ),
+              SizedBox(height: context.rs(10)),
+              DropdownButtonFormField<String>(
+                key: ValueKey('${_selectedNetwork.code}_$_selectedDataType'),
+                initialValue: _selectedDataType,
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.richMahogany,
+                ),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(
+                    Icons.layers_rounded,
+                    color: AppColors.richMahogany,
+                  ),
+                  hintText: 'Choose data type',
+                ),
+                items: dataTypes
+                    .map(
+                      (type) => DropdownMenuItem<String>(
+                        value: type,
+                        child: Text(
+                          type,
+                          style: AppTextStyles.titleSmall(context),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() {
+                    _syncDataTypeAndPlan(
+                      _selectedNetwork,
+                      preferredType: value,
+                    );
+                  });
+                },
+              ),
+              SizedBox(height: context.rs(10)),
+              Wrap(
+                spacing: context.rs(8),
+                runSpacing: context.rs(8),
+                children: dataTypes.map((type) {
+                  final isActive = type == _selectedDataType;
+                  return ChoiceChip(
+                    label: Text(
+                      type,
+                      style: AppTextStyles.labelMedium(
+                        context,
+                        color: isActive
+                            ? AppColors.pureWhite
+                            : AppColors.textPrimary,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    selected: isActive,
+                    selectedColor: AppColors.richMahogany,
+                    backgroundColor: AppColors.pureWhite,
+                    side: BorderSide(
+                      color: isActive
+                          ? AppColors.richMahogany
+                          : AppColors.warmBorder,
+                    ),
+                    onSelected: (_) {
+                      setState(() {
+                        _syncDataTypeAndPlan(
+                          _selectedNetwork,
+                          preferredType: type,
+                        );
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+              SizedBox(height: context.rs(20)),
+
+              // 4. Choose Data Plan
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '3. Choose Data Plan',
+                      '4. Choose Data Plan',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: DynovasColors.charcoal,
-                      ),
+                      style: AppTextStyles.titleSmall(context),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     '${plans.length} plans',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: DynovasColors.charcoalMuted,
-                    ),
+                    style: AppTextStyles.labelMedium(context),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.rs(10)),
 
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: plans.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: 130,
+                  crossAxisSpacing: context.rs(10),
+                  mainAxisSpacing: context.rs(10),
+                  mainAxisExtent: context.rs(130),
                 ),
                 itemBuilder: (context, index) {
                   final plan = plans[index];
@@ -232,16 +321,16 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                     borderRadius: BorderRadius.circular(16),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.all(12),
+                      padding: EdgeInsets.all(context.rs(12)),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? DynovasColors.royalBlue.withValues(alpha: 0.08)
-                            : DynovasColors.surfaceWhite,
+                            ? AppColors.warmContainer.withValues(alpha: 0.72)
+                            : AppColors.pureWhite,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isSelected
-                              ? DynovasColors.royalBlue
-                              : DynovasColors.borderSubtle,
+                              ? AppColors.richMahogany
+                              : AppColors.warmBorder,
                           width: isSelected ? 1.8 : 1,
                         ),
                       ),
@@ -259,17 +348,16 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: DynovasColors.surfaceTint,
+                                    color: AppColors.warmCream,
                                     borderRadius: BorderRadius.circular(99),
                                   ),
                                   child: Text(
                                     plan.category,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: DynovasColors.royalBlue,
+                                    style: AppTextStyles.badge(
+                                      context,
+                                      color: AppColors.richMahogany,
                                     ),
                                   ),
                                 ),
@@ -283,18 +371,18 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: DynovasColors.goldenAmber
-                                          .withValues(alpha: 0.16),
+                                      color: AppColors.warmCaramel.withValues(
+                                        alpha: 0.22,
+                                      ),
                                       borderRadius: BorderRadius.circular(99),
                                     ),
                                     child: Text(
                                       plan.badge!,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF8A5E08),
+                                      style: AppTextStyles.badge(
+                                        context,
+                                        color: AppColors.darkChocolate,
                                       ),
                                     ),
                                   ),
@@ -309,11 +397,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                 plan.volume,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: DynovasColors.charcoal,
-                                ),
+                                style: AppTextStyles.headlineSmall(context),
                               ),
                               const SizedBox(height: 3),
                               Row(
@@ -325,19 +409,16 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                       plan.validity,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: DynovasColors.charcoalMuted,
-                                      ),
+                                      style: AppTextStyles.labelSmall(context),
                                     ),
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
                                     DynovasFormatters.ngn(plan.priceNgn),
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: DynovasColors.brandGreen,
+                                    style: AppTextStyles.price(
+                                      context,
+                                      baseSize: 13.5,
+                                      color: AppColors.ctaCopper,
                                     ),
                                   ),
                                 ],
@@ -351,42 +432,46 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                 },
               ),
 
-              const SizedBox(height: 22),
+              SizedBox(height: context.rs(20)),
 
               if (selectedPlan != null)
                 Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(15),
+                    padding: EdgeInsets.all(context.rs(14)),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${selectedPlan.network.label} • ${selectedPlan.volume}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                                color: DynovasColors.charcoal,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: DynovasColors.charcoalMuted,
-                              ),
-                            ),
-                          ],
+                        NetworkCircleAvatar(
+                          network: selectedPlan.network,
+                          size: 40,
                         ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${selectedPlan.network.label} • ${selectedPlan.volume} (${selectedPlan.category})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleSmall(context),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.labelMedium(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text(
                           DynovasFormatters.ngn(selectedPlan.priceNgn),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: DynovasColors.royalBlue,
+                          style: AppTextStyles.price(
+                            context,
+                            baseSize: 17,
+                            color: AppColors.richMahogany,
                           ),
                         ),
                       ],
@@ -394,7 +479,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                   ),
                 ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: context.rs(16)),
               FilledButton.icon(
                 onPressed: _submitPreviewOrder,
                 icon: const Icon(Icons.bolt_rounded, size: 20),

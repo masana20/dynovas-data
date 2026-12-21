@@ -1,76 +1,65 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#EFF5FB"/>
+      <stop offset="100%" stop-color="#F7F2F1"/>
     </linearGradient>
-    <linearGradient id="gradRoyalCyan" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#25588F"/>
-      <stop offset="55%" stop-color="#29619B"/>
-      <stop offset="100%" stop-color="#3F9BBB"/>
+    <linearGradient id="copperGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#491903"/>
+      <stop offset="45%" stop-color="#762B01"/>
+      <stop offset="85%" stop-color="#913D05"/>
+      <stop offset="100%" stop-color="#DD874D"/>
     </linearGradient>
-    <linearGradient id="gradCyan" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#2B81AD"/>
-      <stop offset="100%" stop-color="#3F9BBB"/>
-    </linearGradient>
-    <linearGradient id="gradGreen" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#66A157"/>
-      <stop offset="100%" stop-color="#7BAD63"/>
-    </linearGradient>
-    <linearGradient id="gradGold" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#C18E27"/>
-      <stop offset="50%" stop-color="#CE982F"/>
-      <stop offset="100%" stop-color="#D8A03E"/>
+    <linearGradient id="copperWave" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#762B01"/>
+      <stop offset="100%" stop-color="#A64B0C"/>
     </linearGradient>
   </defs>
 
-  <g transform="translate(512, 512) scale(0.86) translate(-512, -512)">
+  <g transform="translate(512, 512) scale(0.76) translate(-512, -512)">
     
-  <g id="dynovas-data-mark" transform="translate(-8, 12)">
-    <!-- Bold stylized D body with cohesive rounded corners -->
-    <path d="M 310 266
-             L 442 266
-             C 464 266 476 280 476 299
-             C 476 318 462 332 442 332
-             L 354 332
-             L 354 692
-             L 474 692
-             C 574 692 648 626 654 532
-             C 655 512 670 498 690 498
-             C 710 498 726 514 725 536
-             C 716 668 614 762 476 762
-             L 310 762
-             C 291 762 276 747 276 728
-             L 276 300
-             C 276 281 291 266 310 266
+  <g id="dynovas-copper-emblem" transform="translate(8, 18)">
+    <!-- Digital data pixel squares trailing on the left -->
+    <rect x="148" y="346" width="44" height="44" rx="5" fill="#762B01"/>
+    <rect x="206" y="392" width="52" height="52" rx="6" fill="url(#copperWave)"/>
+    <rect x="134" y="424" width="38" height="38" rx="4" fill="#762B01" opacity="0.9"/>
+    <rect x="176" y="472" width="46" height="46" rx="5" fill="url(#copperWave)"/>
+    <rect x="122" y="490" width="34" height="34" rx="4" fill="#762B01" opacity="0.85"/>
+    <rect x="234" y="468" width="36" height="36" rx="4" fill="#762B01"/>
+
+    <!-- Bold geometric Jet-Black "D" letterform -->
+    <path d="M 314 294
+             L 520 294
+             C 666 294 760 378 760 518
+             C 760 658 666 742 520 742
+             L 314 742
+             Z
+             M 426 392
+             L 426 644
+             L 512 644
+             C 596 644 646 598 646 518
+             C 646 438 596 392 512 392
              Z"
-          fill="url(#gradRoyalCyan)"/>
+          fill="#0B0604" fill-rule="evenodd"/>
 
-    <!-- Sleek upward data bolt tucked cleanly inside the D counter -->
-    <path d="M 488 456
-             L 426 552
-             L 478 552
-             L 458 632
-             L 546 520
-             L 492 520
-             Z"
-          fill="url(#gradGold)"/>
+    <!-- Dynamic Burnt-Copper orbital swoosh slicing cleanly across the D -->
+    <path d="M 192 676
+             C 150 612 204 510 326 446
+             C 248 514 226 590 256 632
+             C 302 694 494 614 662 460
+             C 734 394 776 346 804 296
+             C 790 380 742 464 654 550
+             C 482 716 260 778 192 676 Z"
+          fill="url(#copperGrad)"/>
 
-    <!-- Signal Origin Dot -->
-    <circle cx="536" cy="436" r="24" fill="url(#gradCyan)"/>
-
-    <!-- Inner Signal Arc (Sky/Cyan Blue) -->
-    <path d="M 538 358 A 82 82 0 0 1 618 438"
-          fill="none" stroke="url(#gradCyan)" stroke-width="34" stroke-linecap="round"/>
-
-    <!-- Middle Signal Arc (Brand Green) -->
-    <path d="M 540 288 A 152 152 0 0 1 688 436"
-          fill="none" stroke="url(#gradGreen)" stroke-width="36" stroke-linecap="round"/>
-
-    <!-- Outer Signal Arc (Warm Golden Amber) -->
-    <path d="M 542 216 A 224 224 0 0 1 760 434"
-          fill="none" stroke="url(#gradGold)" stroke-width="38" stroke-linecap="round"/>
+    <!-- 3 Concentric Signal Arcs radiating from upper-right of the swoosh -->
+    <path d="M 672 260 A 92 92 0 0 1 764 352"
+          fill="none" stroke="url(#copperWave)" stroke-width="28" stroke-linecap="round"/>
+    <path d="M 674 202 A 150 150 0 0 1 824 352"
+          fill="none" stroke="url(#copperWave)" stroke-width="30" stroke-linecap="round"/>
+    <path d="M 676 144 A 208 208 0 0 1 884 352"
+          fill="none" stroke="url(#copperWave)" stroke-width="32" stroke-linecap="round"/>
   </g>
 
   </g>

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
@@ -32,6 +33,19 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
     _phoneController.dispose();
     _amountController.dispose();
     super.dispose();
+  }
+
+  String _sampleNumberFor(TelecomNetwork network) {
+    switch (network) {
+      case TelecomNetwork.mtn:
+        return '08031234567';
+      case TelecomNetwork.airtel:
+        return '08029876543';
+      case TelecomNetwork.glo:
+        return '08054443322';
+      case TelecomNetwork.nineMobile:
+        return '08097776655';
+    }
   }
 
   void _selectPreset(int amount) {
@@ -80,6 +94,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
+    final currentAmount = int.tryParse(_amountController.text.trim()) ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Buy Airtime')),
@@ -88,7 +103,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
           key: _formKey,
           child: ListView(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: context.pagePadding,
             children: [
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
@@ -100,40 +115,31 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                       '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}). '
                       '${ApiConfig.demoBannerMessage}',
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: context.rs(16)),
               ] else ...[
                 const DemoModeBanner(
                   title: 'Airtime Top-Up Preview',
                   message: ApiConfig.demoBannerMessage,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: context.rs(16)),
               ],
 
-              const Text(
+              // 1. Select Network
+              Text(
                 '1. Select Network',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DynovasColors.charcoal,
-                ),
+                style: AppTextStyles.titleSmall(context),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: context.rs(10)),
               NetworkSelectorRow(
                 selected: _selectedNetwork,
                 onSelected: (network) =>
                     setState(() => _selectedNetwork = network),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: context.rs(20)),
 
-              const Text(
-                '2. Recipient Phone Number',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DynovasColors.charcoal,
-                ),
-              ),
-              const SizedBox(height: 10),
+              // 2. Recipient Phone Number
+              Text('2. Phone Number', style: AppTextStyles.titleSmall(context)),
+              SizedBox(height: context.rs(10)),
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
@@ -143,64 +149,82 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                 ],
                 validator: DynovasFormatters.validateNigerianPhone,
                 decoration: InputDecoration(
-                  hintText: 'e.g. 08029876543',
+                  hintText: 'e.g. ${_sampleNumberFor(_selectedNetwork)}',
                   helperText:
                       '${_selectedNetwork.label} prefixes: ${_selectedNetwork.samplePrefixes}',
                   prefixIcon: const Icon(
                     Icons.phone_android_rounded,
-                    color: DynovasColors.brandGreen,
+                    color: AppColors.richMahogany,
                   ),
                   suffixIcon: TextButton(
                     onPressed: () {
-                      _phoneController.text = '08029876543';
+                      _phoneController.text = _sampleNumberFor(
+                        _selectedNetwork,
+                      );
                     },
-                    child: const Text(
+                    child: Text(
                       'Sample',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
+                      style: AppTextStyles.labelMedium(
+                        context,
+                        color: AppColors.richMahogany,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
+              SizedBox(height: context.rs(20)),
 
-              const Text(
-                '3. Select or Enter Amount (₦)',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: DynovasColors.charcoal,
+              // 3. Amount
+              Text('3. Amount (₦)', style: AppTextStyles.titleSmall(context)),
+              SizedBox(height: context.rs(10)),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: MockData.airtimePresets.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: context.rs(10),
+                  mainAxisSpacing: context.rs(10),
+                  mainAxisExtent: context.rs(54),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: MockData.airtimePresets.map((preset) {
+                itemBuilder: (context, index) {
+                  final preset = MockData.airtimePresets[index];
                   final active = _selectedPreset == preset;
-                  return ChoiceChip(
-                    label: Text(
-                      DynovasFormatters.ngn(preset),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: active ? Colors.white : DynovasColors.charcoal,
+                  return InkWell(
+                    onTap: () => _selectPreset(preset),
+                    borderRadius: BorderRadius.circular(14),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? AppColors.richMahogany
+                            : AppColors.pureWhite,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: active
+                              ? AppColors.richMahogany
+                              : AppColors.warmBorder,
+                          width: active ? 1.8 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        DynovasFormatters.ngn(preset),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.price(
+                          context,
+                          baseSize: 14,
+                          color: active
+                              ? AppColors.pureWhite
+                              : AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                    selected: active,
-                    selectedColor: DynovasColors.brandGreen,
-                    backgroundColor: DynovasColors.surfaceWhite,
-                    side: BorderSide(
-                      color: active
-                          ? DynovasColors.brandGreen
-                          : DynovasColors.borderSubtle,
-                    ),
-                    onSelected: (_) => _selectPreset(preset),
                   );
-                }).toList(),
+                },
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: context.rs(14)),
               TextFormField(
                 controller: _amountController,
                 keyboardType: TextInputType.number,
@@ -209,10 +233,8 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                   LengthLimitingTextInputFormatter(6),
                 ],
                 onChanged: (val) {
-                  final parsed = int.tryParse(val);
-                  if (parsed != null) {
-                    setState(() => _selectedPreset = parsed);
-                  }
+                  final parsed = int.tryParse(val) ?? 0;
+                  setState(() => _selectedPreset = parsed);
                 },
                 validator: (val) {
                   final parsed = int.tryParse(val ?? '');
@@ -224,53 +246,53 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                   }
                   return null;
                 },
-                decoration: const InputDecoration(
-                  labelText: 'Amount (NGN)',
+                decoration: InputDecoration(
+                  labelText: 'Custom Amount (NGN)',
+                  hintText: 'Enter amount (₦50 – ₦50,000)',
                   prefixText: '₦ ',
-                  prefixStyle: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: DynovasColors.charcoal,
+                  prefixStyle: AppTextStyles.titleMedium(
+                    context,
+                    color: AppColors.richMahogany,
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: context.rs(20)),
 
+              // Order Summary Card
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.all(15),
+                  padding: EdgeInsets.all(context.rs(14)),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${_selectedNetwork.label} VTU Airtime',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              color: DynovasColors.charcoal,
+                      NetworkCircleAvatar(network: _selectedNetwork, size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${_selectedNetwork.label} VTU Airtime',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.titleSmall(context),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: DynovasColors.charcoalMuted,
+                            const SizedBox(height: 2),
+                            Text(
+                              'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.labelMedium(context),
                             ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        DynovasFormatters.ngn(
-                          int.tryParse(_amountController.text) ?? 0,
+                          ],
                         ),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: DynovasColors.brandGreen,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        DynovasFormatters.ngn(currentAmount),
+                        style: AppTextStyles.price(
+                          context,
+                          baseSize: 17,
+                          color: AppColors.richMahogany,
                         ),
                       ),
                     ],
@@ -278,14 +300,15 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              SizedBox(height: context.rs(16)),
               FilledButton.icon(
                 onPressed: _submitPreviewAirtime,
-                style: FilledButton.styleFrom(
-                  backgroundColor: DynovasColors.brandGreen,
-                ),
                 icon: const Icon(Icons.send_rounded, size: 19),
-                label: const Text('Test Airtime Top-Up'),
+                label: Text(
+                  currentAmount > 0
+                      ? 'Test Airtime Top-Up (${DynovasFormatters.ngn(currentAmount)})'
+                      : 'Test Airtime Top-Up',
+                ),
               ),
             ],
           ),

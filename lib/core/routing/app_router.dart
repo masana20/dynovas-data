@@ -6,10 +6,12 @@ import '../../features/history/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/presentation/main_shell_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/support/presentation/support_screen.dart';
 import '../../features/topup/presentation/buy_airtime_screen.dart';
 import '../../features/topup/presentation/buy_data_screen.dart';
+import '../../features/topup/presentation/cable_tv_screen.dart';
 import '../../features/topup/presentation/utility_preview_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -61,6 +63,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/profile',
+                name: 'profile',
+                builder: (context, state) => const ProfileScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       GoRoute(
@@ -79,8 +90,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/cable-tv',
         name: 'cable-tv',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) =>
-            const UtilityPreviewScreen(serviceType: UtilityServiceType.cableTv),
+        builder: (context, state) => CableTvScreen(
+          initialProvider: state.uri.queryParameters['provider'],
+        ),
       ),
       GoRoute(
         path: '/electricity',

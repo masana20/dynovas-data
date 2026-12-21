@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <radialGradient id="gotvBg" cx="35%" cy="28%" r="76%">
+      <stop offset="0%" stop-color="#2BB656"/>
+      <stop offset="60%" stop-color="#148A3B"/>
+      <stop offset="100%" stop-color="#0B5E26"/>
+    </radialGradient>
+  </defs>
+  <circle cx="180" cy="180" r="172" fill="url(#gotvBg)"/>
+  <circle cx="180" cy="180" r="164" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="4"/>
+  <!-- White rounded pill accent behind GOtv wordmark for maximum brand recognition -->
+  <rect x="44" y="116" width="272" height="128" rx="64" fill="#FFFFFF"/>
+  <text x="180" y="210" text-anchor="middle"
+        font-family="DejaVu Sans, Arial Black, sans-serif"
+        font-weight="900" font-size="88" letter-spacing="-2">
+    <tspan fill="#E31E24">GO</tspan><tspan fill="#148A3B">tv</tspan>
+  </text>
+  <!-- Subtle gold underline bar -->
+  <rect x="132" y="220" width="96" height="8" rx="4" fill="#F9B208"/>
+</svg>

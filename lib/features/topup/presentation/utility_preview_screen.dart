@@ -12,9 +12,14 @@ import '../../home/providers/demo_wallet_provider.dart';
 enum UtilityServiceType { cableTv, electricity }
 
 class UtilityPreviewScreen extends ConsumerStatefulWidget {
-  const UtilityPreviewScreen({super.key, required this.serviceType});
+  const UtilityPreviewScreen({
+    super.key,
+    required this.serviceType,
+    this.initialProvider,
+  });
 
   final UtilityServiceType serviceType;
+  final String? initialProvider;
 
   @override
   ConsumerState<UtilityPreviewScreen> createState() =>
@@ -37,7 +42,13 @@ class _UtilityPreviewScreenState extends ConsumerState<UtilityPreviewScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedCablePlan = MockData.cablePlans.first;
+    final providerFilter = widget.initialProvider?.toLowerCase();
+    _selectedCablePlan = providerFilter == null
+        ? MockData.cablePlans.first
+        : MockData.cablePlans.firstWhere(
+            (p) => p.provider.toLowerCase() == providerFilter,
+            orElse: () => MockData.cablePlans.first,
+          );
     _selectedDisco = MockData.electricityDiscos.first;
   }
 

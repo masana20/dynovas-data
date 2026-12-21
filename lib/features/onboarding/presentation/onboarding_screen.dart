@@ -108,7 +108,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Image.asset(
-                    'assets/images/dynovas_data_logo.png',
+                    'assets/images/dynovas_data_logo_compact.png',
                     height: 36,
                     fit: BoxFit.contain,
                   ),

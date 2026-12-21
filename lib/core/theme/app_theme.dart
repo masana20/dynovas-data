@@ -1,124 +1,109 @@
 import 'package:flutter/material.dart';
 
-/// Official Dynovas Data brand palette sampled directly from the
-/// DYNOVAS INTEGRATED LIMITED parent logo.
+import '../utils/app_colors.dart';
+import '../utils/app_text_styles.dart';
+
+export '../utils/app_colors.dart';
+export '../utils/app_text_styles.dart';
+
+/// Compatibility palette wrapper backed by [AppColors] so existing screens
+/// immediately adopt the updated Dynovas Data copper/mahogany brand theme.
 class DynovasColors {
   DynovasColors._();
 
-  /// Deep royal blue sampled from the "D" and rising emblem base.
-  static const Color royalBlue = Color(0xFF25588F);
-  static const Color royalBlueMid = Color(0xFF29619B);
+  static const Color royalBlue = AppColors.richMahogany;
+  static const Color royalBlueMid = AppColors.burntCopper;
+  static const Color skyCyan = AppColors.ctaCopper;
+  static const Color oceanCyan = AppColors.burntCopper;
+  static const Color brandGreen = AppColors.success;
+  static const Color brandGreenLight = Color(0xFF43A047);
+  static const Color goldenAmber = AppColors.warmCaramel;
+  static const Color goldenAmberLight = Color(0xFFE8A474);
+  static const Color charcoal = AppColors.textPrimary;
+  static const Color charcoalMuted = AppColors.textSecondary;
 
-  /// Sky / cyan blue sampled from the rising arrow and "N".
-  static const Color skyCyan = Color(0xFF3F9BBB);
-  static const Color oceanCyan = Color(0xFF2B81AD);
+  static const Color scaffoldBackground = AppColors.warmSurfaceTint;
+  static const Color surfaceWhite = AppColors.pureWhite;
+  static const Color surfaceTint = AppColors.warmCream;
+  static const Color borderSubtle = AppColors.warmBorder;
 
-  /// Vibrant brand green sampled from the interlocking gears and "OV".
-  static const Color brandGreen = Color(0xFF66A157);
-  static const Color brandGreenLight = Color(0xFF7BAD63);
+  static const Color success = AppColors.success;
+  static const Color warning = AppColors.warning;
+  static const Color error = AppColors.error;
 
-  /// Warm golden amber sampled from the "V" pillar and "AS".
-  static const Color goldenAmber = Color(0xFFCE982F);
-  static const Color goldenAmberLight = Color(0xFFD8A03E);
-
-  /// Dark charcoal gray sampled from "INTEGRATED LIMITED".
-  static const Color charcoal = Color(0xFF3F3E40);
-  static const Color charcoalMuted = Color(0xFF64666B);
-
-  /// Clean fintech light neutral surfaces.
-  static const Color scaffoldBackground = Color(0xFFF5F8FC);
-  static const Color surfaceWhite = Color(0xFFFFFFFF);
-  static const Color surfaceTint = Color(0xFFEAF2FA);
-  static const Color borderSubtle = Color(0xFFE1E8F0);
-
-  /// Semantic status colors.
-  static const Color success = brandGreen;
-  static const Color warning = goldenAmber;
-  static const Color error = Color(0xFFD14343);
-
-  /// Signature Dynovas hero gradient.
-  static const LinearGradient brandGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [royalBlue, royalBlueMid, oceanCyan],
-  );
-
-  /// Signature tri-color brand accent bar gradient.
-  static const LinearGradient spectrumGradient = LinearGradient(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-    colors: [royalBlue, skyCyan, brandGreen, goldenAmber],
-  );
+  static const LinearGradient brandGradient = AppColors.heroGradient;
+  static const LinearGradient spectrumGradient = AppColors.accentBarGradient;
 }
 
 class AppTheme {
   AppTheme._();
 
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme(
+    const colorScheme = ColorScheme(
       brightness: Brightness.light,
-      primary: DynovasColors.royalBlue,
+      primary: AppColors.richMahogany,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFD9E8F7),
-      onPrimaryContainer: const Color(0xFF103054),
-      secondary: DynovasColors.brandGreen,
+      primaryContainer: AppColors.warmContainer,
+      onPrimaryContainer: AppColors.deepEspresso,
+      secondary: AppColors.ctaCopper,
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFE1F0DC),
-      onSecondaryContainer: const Color(0xFF1F4218),
-      tertiary: DynovasColors.goldenAmber,
-      onTertiary: Colors.white,
-      tertiaryContainer: const Color(0xFFFAF0D7),
-      onTertiaryContainer: const Color(0xFF523805),
-      error: DynovasColors.error,
+      secondaryContainer: AppColors.warmCream,
+      onSecondaryContainer: AppColors.darkChocolate,
+      tertiary: AppColors.warmCaramel,
+      onTertiary: AppColors.deepEspresso,
+      tertiaryContainer: Color(0xFFFBE9DC),
+      onTertiaryContainer: AppColors.darkChocolate,
+      error: AppColors.error,
       onError: Colors.white,
-      errorContainer: const Color(0xFFFDE8E8),
-      onErrorContainer: const Color(0xFF6B1414),
-      surface: DynovasColors.surfaceWhite,
-      onSurface: DynovasColors.charcoal,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFF9FBFD),
-      surfaceContainer: DynovasColors.scaffoldBackground,
-      surfaceContainerHigh: const Color(0xFFEDF3F9),
-      surfaceContainerHighest: const Color(0xFFE3ECF5),
-      onSurfaceVariant: DynovasColors.charcoalMuted,
-      outline: const Color(0xFFCBD5E1),
-      outlineVariant: DynovasColors.borderSubtle,
-      shadow: const Color(0x1A25588F),
+      errorContainer: Color(0xFFFDE8E8),
+      onErrorContainer: Color(0xFF6B1414),
+      surface: AppColors.pureWhite,
+      onSurface: AppColors.textPrimary,
+      surfaceContainerLowest: AppColors.pureWhite,
+      surfaceContainerLow: AppColors.warmSurfaceTint,
+      surfaceContainer: AppColors.warmCream,
+      surfaceContainerHigh: Color(0xFFF2E8E3),
+      surfaceContainerHighest: Color(0xFFEADCD5),
+      onSurfaceVariant: AppColors.textSecondary,
+      outline: Color(0xFFD5C3B9),
+      outlineVariant: AppColors.warmBorder,
+      shadow: Color(0x1F491903),
       scrim: Colors.black54,
-      inverseSurface: DynovasColors.charcoal,
+      inverseSurface: AppColors.deepEspresso,
       onInverseSurface: Colors.white,
-      inversePrimary: DynovasColors.skyCyan,
+      inversePrimary: AppColors.warmCaramel,
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: DynovasColors.scaffoldBackground,
+      textTheme: AppTextStyles.baseTextTheme,
+      scaffoldBackgroundColor: AppColors.warmSurfaceTint,
       appBarTheme: const AppBarTheme(
-        backgroundColor: DynovasColors.scaffoldBackground,
-        foregroundColor: DynovasColors.charcoal,
+        backgroundColor: AppColors.warmSurfaceTint,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: DynovasColors.charcoal,
+          color: AppColors.textPrimary,
           fontSize: 19,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
       ),
       cardTheme: CardThemeData(
-        color: DynovasColors.surfaceWhite,
+        color: AppColors.pureWhite,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: DynovasColors.borderSubtle),
+          side: const BorderSide(color: AppColors.warmBorder),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: DynovasColors.royalBlue,
+          backgroundColor: AppColors.richMahogany,
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
@@ -133,9 +118,9 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: DynovasColors.royalBlue,
+          foregroundColor: AppColors.richMahogany,
           minimumSize: const Size.fromHeight(48),
-          side: const BorderSide(color: DynovasColors.royalBlue, width: 1.3),
+          side: const BorderSide(color: AppColors.richMahogany, width: 1.3),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -144,62 +129,62 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: DynovasColors.surfaceWhite,
+        fillColor: AppColors.pureWhite,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: DynovasColors.borderSubtle),
+          borderSide: const BorderSide(color: AppColors.warmBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: DynovasColors.borderSubtle),
+          borderSide: const BorderSide(color: AppColors.warmBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(
-            color: DynovasColors.royalBlue,
+            color: AppColors.richMahogany,
             width: 1.6,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: DynovasColors.error),
+          borderSide: const BorderSide(color: AppColors.error),
         ),
         labelStyle: const TextStyle(
-          color: DynovasColors.charcoalMuted,
+          color: AppColors.textSecondary,
           fontWeight: FontWeight.w500,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: DynovasColors.surfaceWhite,
-        indicatorColor: const Color(0xFFD9E8F7),
+        backgroundColor: AppColors.pureWhite,
+        indicatorColor: AppColors.warmContainer,
         elevation: 6,
-        shadowColor: const Color(0x1825588F),
+        shadowColor: const Color(0x18491903),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
-                ? DynovasColors.royalBlue
-                : DynovasColors.charcoalMuted,
+                ? AppColors.richMahogany
+                : AppColors.textSecondary,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: isSelected
-                ? DynovasColors.royalBlue
-                : DynovasColors.charcoalMuted,
+                ? AppColors.richMahogany
+                : AppColors.textSecondary,
           );
         }),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: DynovasColors.charcoal,
+        backgroundColor: AppColors.deepEspresso,
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

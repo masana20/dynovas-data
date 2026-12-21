@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <radialGradient id="mtnBg" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#FFE033"/>
+      <stop offset="65%" stop-color="#FFCB05"/>
+      <stop offset="100%" stop-color="#E5AE00"/>
+    </radialGradient>
+  </defs>
+  <!-- 360 outer circle -->
+  <circle cx="180" cy="180" r="172" fill="url(#mtnBg)"/>
+  <circle cx="180" cy="180" r="164" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="4"/>
+  <!-- Signature black oval outline -->
+  <ellipse cx="180" cy="180" rx="134" ry="76" fill="none" stroke="#111111" stroke-width="14"/>
+  <!-- Bold MTN wordmark -->
+  <text x="180" y="206" text-anchor="middle"
+        font-family="DejaVu Sans, Arial Black, sans-serif"
+        font-weight="900" font-size="82" letter-spacing="3" fill="#111111">MTN</text>
+</svg>

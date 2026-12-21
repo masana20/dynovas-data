@@ -2,7 +2,53 @@ import 'package:flutter/material.dart';
 
 import '../../core/data/mock_data.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_spacing.dart';
 
+/// Circular 360° telecom network logo avatar (MTN, Airtel, Glo, 9mobile).
+class NetworkCircleAvatar extends StatelessWidget {
+  const NetworkCircleAvatar({
+    super.key,
+    required this.network,
+    this.size = 44,
+    this.showBorder = false,
+  });
+
+  final TelecomNetwork network;
+  final double size;
+  final bool showBorder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: showBorder ? const EdgeInsets.all(2.5) : EdgeInsets.zero,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: showBorder
+            ? Border.all(color: AppColors.richMahogany, width: 2)
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: network.accentColor.withValues(alpha: 0.28),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Image.asset(
+          network.assetPath,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+        ),
+      ),
+    );
+  }
+}
+
+/// Interactive 4-network selector featuring circular 360° telecom badges.
 class NetworkSelectorRow extends StatelessWidget {
   const NetworkSelectorRow({
     super.key,
@@ -21,78 +67,79 @@ class NetworkSelectorRow extends StatelessWidget {
         return Expanded(
           child: Padding(
             padding: EdgeInsets.only(
-              right: network == TelecomNetwork.values.last ? 0 : 8,
+              right: network == TelecomNetwork.values.last ? 0 : context.rs(8),
             ),
             child: InkWell(
               onTap: () => onSelected(network),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 6,
+                padding: EdgeInsets.symmetric(
+                  vertical: context.rs(12),
+                  horizontal: context.rs(6),
                 ),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? DynovasColors.royalBlue.withValues(alpha: 0.08)
-                      : DynovasColors.surfaceWhite,
-                  borderRadius: BorderRadius.circular(14),
+                      ? AppColors.warmContainer.withValues(alpha: 0.72)
+                      : AppColors.pureWhite,
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isSelected
-                        ? DynovasColors.royalBlue
-                        : DynovasColors.borderSubtle,
+                        ? AppColors.richMahogany
+                        : AppColors.warmBorder,
                     width: isSelected ? 1.8 : 1.0,
                   ),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: network.accentColor,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: network.accentColor.withValues(alpha: 0.25),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        network == TelecomNetwork.nineMobile
-                            ? '9M'
-                            : network.code.substring(
-                                0,
-                                network.code.length >= 3
-                                    ? 3
-                                    : network.code.length,
-                              ),
-                        style: TextStyle(
-                          color: network.foregroundColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        NetworkCircleAvatar(
+                          network: network,
+                          size: context.rs(46),
                         ),
-                      ),
+                        if (isSelected)
+                          Positioned(
+                            right: -3,
+                            top: -3,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: AppColors.richMahogany,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.check_rounded,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: context.rs(7)),
                     Text(
                       network.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
-                        color: isSelected
-                            ? DynovasColors.royalBlue
-                            : DynovasColors.charcoal,
-                      ),
+                      style:
+                          AppTextStyles.labelMedium(
+                            context,
+                            color: isSelected
+                                ? AppColors.richMahogany
+                                : AppColors.textPrimary,
+                          ).copyWith(
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
                     ),
                   ],
                 ),

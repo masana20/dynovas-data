@@ -28,19 +28,19 @@ flutter_launcher_icons:
   ios: true
   image_path: "assets/icons/app_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#F5F8FC"
+  adaptive_icon_background: "#F7F2F1"
   adaptive_icon_foreground: "assets/icons/app_icon_foreground.png"
   adaptive_icon_monochrome: "assets/icons/app_icon_monochrome.png"
   remove_alpha_ios: true
-  background_color_ios: "#F5F8FC"
+  background_color_ios: "#F7F2F1"
 
 flutter_native_splash:
-  color: "#F5F8FC"
+  color: "#F7F2F1"
   image: "assets/images/dynovas_data_splash.png"
   android_12:
-    color: "#F5F8FC"
+    color: "#F7F2F1"
     image: "assets/images/dynovas_data_splash.png"
-    icon_background_color: "#F5F8FC"
+    icon_background_color: "#F7F2F1"
   ios: true
   android: true
   web: false
@@ -49,4 +49,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icons/
+    - assets/icons/networks/
+    - assets/icons/cable/
     - assets/images/

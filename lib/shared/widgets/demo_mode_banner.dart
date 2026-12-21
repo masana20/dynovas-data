@@ -24,13 +24,13 @@ class DemoModeBanner extends StatelessWidget {
 
     final Color bg = isConfirmation
         ? const Color(0xFFE7F4E4)
-        : const Color(0xFFEDF4FC);
+        : AppColors.warmCream;
     final Color border = isConfirmation
-        ? DynovasColors.brandGreen.withValues(alpha: 0.45)
-        : DynovasColors.skyCyan.withValues(alpha: 0.40);
+        ? AppColors.success.withValues(alpha: 0.45)
+        : AppColors.ctaCopper.withValues(alpha: 0.30);
     final Color iconColor = isConfirmation
-        ? DynovasColors.brandGreen
-        : DynovasColors.royalBlue;
+        ? AppColors.success
+        : AppColors.richMahogany;
 
     return Container(
       width: double.infinity,

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360">
+  <defs>
+    <radialGradient id="stBg" cx="35%" cy="28%" r="76%">
+      <stop offset="0%" stop-color="#FF9E2C"/>
+      <stop offset="58%" stop-color="#F26C0D"/>
+      <stop offset="100%" stop-color="#C84600"/>
+    </radialGradient>
+  </defs>
+  <circle cx="180" cy="180" r="172" fill="url(#stBg)"/>
+  <circle cx="180" cy="180" r="164" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="4"/>
+  <!-- Signature StarTimes 4-point stylized star -->
+  <path d="M 180 62
+           C 188 112, 202 126, 252 134
+           C 202 142, 188 156, 180 206
+           C 172 156, 158 142, 108 134
+           C 158 126, 172 112, 180 62 Z"
+        fill="#FFFFFF"/>
+  <circle cx="180" cy="134" r="16" fill="#F26C0D"/>
+  <!-- Crisp StarTimes wordmark -->
+  <text x="180" y="266" text-anchor="middle"
+        font-family="DejaVu Sans, Arial, sans-serif"
+        font-weight="900" font-size="52" letter-spacing="-0.5" fill="#FFFFFF">StarTimes</text>
+</svg>
