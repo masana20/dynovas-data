@@ -28,6 +28,8 @@ class AuthState {
     required this.initialized,
     required this.isAuthenticated,
     required this.biometricEnabled,
+    required this.biometricForTransactions,
+    required this.twoFactorEnabled,
     required this.biometricAvailability,
     required this.transactionPin,
     required this.hasCustomPin,
@@ -41,6 +43,8 @@ class AuthState {
     initialized: false,
     isAuthenticated: false,
     biometricEnabled: false,
+    biometricForTransactions: false,
+    twoFactorEnabled: false,
     biometricAvailability: BiometricAvailability.unavailable,
     transactionPin: defaultPreviewPin,
     hasCustomPin: false,
@@ -49,6 +53,8 @@ class AuthState {
   final bool initialized;
   final bool isAuthenticated;
   final bool biometricEnabled;
+  final bool biometricForTransactions;
+  final bool twoFactorEnabled;
   final BiometricAvailability biometricAvailability;
   final String transactionPin;
   final bool hasCustomPin;
@@ -61,23 +67,29 @@ class AuthState {
     bool? initialized,
     bool? isAuthenticated,
     bool? biometricEnabled,
+    bool? biometricForTransactions,
+    bool? twoFactorEnabled,
     BiometricAvailability? biometricAvailability,
     String? transactionPin,
     bool? hasCustomPin,
     AuthUser? user,
     bool clearUser = false,
     AuthUser? savedUser,
+    bool clearSavedUser = false,
   }) {
     return AuthState(
       initialized: initialized ?? this.initialized,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       biometricEnabled: biometricEnabled ?? this.biometricEnabled,
+      biometricForTransactions:
+          biometricForTransactions ?? this.biometricForTransactions,
+      twoFactorEnabled: twoFactorEnabled ?? this.twoFactorEnabled,
       biometricAvailability:
           biometricAvailability ?? this.biometricAvailability,
       transactionPin: transactionPin ?? this.transactionPin,
       hasCustomPin: hasCustomPin ?? this.hasCustomPin,
       user: clearUser ? null : (user ?? this.user),
-      savedUser: savedUser ?? this.savedUser,
+      savedUser: clearSavedUser ? null : (savedUser ?? this.savedUser),
     );
   }
 }
@@ -89,6 +101,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   static const _kLoggedIn = 'dynovas_auth_logged_in';
   static const _kBiometricEnabled = 'dynovas_auth_biometric_enabled';
+  static const _kBiometricTx = 'dynovas_auth_biometric_tx';
+  static const _kTwoFactorEnabled = 'dynovas_auth_2fa_enabled';
   static const _kTxPin = 'dynovas_auth_tx_pin';
   static const _kFullName = 'dynovas_auth_full_name';
   static const _kUsername = 'dynovas_auth_username';
@@ -101,6 +115,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     final isLoggedIn = prefs.getBool(_kLoggedIn) ?? false;
     final biometricEnabled = prefs.getBool(_kBiometricEnabled) ?? false;
+    final biometricForTransactions = prefs.getBool(_kBiometricTx) ?? false;
+    final twoFactorEnabled = prefs.getBool(_kTwoFactorEnabled) ?? false;
     final storedPin = prefs.getString(_kTxPin);
     final hasCustomPin = storedPin != null && storedPin.length == 4;
 
@@ -123,6 +139,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       initialized: true,
       isAuthenticated: isLoggedIn,
       biometricEnabled: biometricEnabled,
+      biometricForTransactions: biometricForTransactions,
+      twoFactorEnabled: twoFactorEnabled,
       biometricAvailability: availability,
       transactionPin: hasCustomPin ? storedPin : AuthState.defaultPreviewPin,
       hasCustomPin: hasCustomPin,
@@ -266,13 +284,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(transactionPin: newPin, hasCustomPin: true);
   }
 
+  Future<BiometricAuthResult> setBiometricForTransactions(bool enable) async {
+    if (enable && state.biometricAvailability.isReady) {
+      final result = await _biometricService.authenticate(
+        reason:
+            'Confirm ${state.biometricAvailability.primaryLabel} to authorize transactions instead of PIN',
+      );
+      if (!result.success) {
+        return result;
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBiometricTx, enable);
+    state = state.copyWith(biometricForTransactions: enable);
+    return BiometricAuthResult(
+      success: true,
+      message: enable
+          ? '${state.biometricAvailability.primaryLabel} enabled for transactions (skips PIN).'
+          : 'Transaction PIN restored as default.',
+    );
+  }
+
   Future<BiometricAuthResult> authorizeTransactionWithBiometrics({
     required String summary,
   }) async {
-    if (!state.biometricEnabled) {
+    if (!state.biometricForTransactions && !state.biometricEnabled) {
       return const BiometricAuthResult(
         success: false,
-        message: 'Enable Fingerprint / Face ID in Profile → Security first.',
+        message: 'Enable Fingerprint / Face ID in Settings → Security first.',
       );
     }
     return _biometricService.authenticate(
@@ -281,10 +321,39 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  Future<void> setTwoFactorEnabled(bool enable) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kTwoFactorEnabled, enable);
+    state = state.copyWith(twoFactorEnabled: enable);
+  }
+
   Future<void> signOut() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, false);
     state = state.copyWith(isAuthenticated: false, clearUser: true);
+  }
+
+  Future<void> deleteAccount() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kLoggedIn);
+    await prefs.remove(_kBiometricEnabled);
+    await prefs.remove(_kBiometricTx);
+    await prefs.remove(_kTwoFactorEnabled);
+    await prefs.remove(_kTxPin);
+    await prefs.remove(_kFullName);
+    await prefs.remove(_kUsername);
+    await prefs.remove(_kEmail);
+    await prefs.remove(_kPhone);
+    state = state.copyWith(
+      isAuthenticated: false,
+      biometricEnabled: false,
+      biometricForTransactions: false,
+      twoFactorEnabled: false,
+      transactionPin: AuthState.defaultPreviewPin,
+      hasCustomPin: false,
+      clearUser: true,
+      clearSavedUser: true,
+    );
   }
 }
 

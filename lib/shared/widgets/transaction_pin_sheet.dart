@@ -6,8 +6,12 @@ import '../../core/utils/app_spacing.dart';
 import '../../core/utils/formatters.dart';
 import '../../features/auth/providers/auth_provider.dart';
 
-/// Prompts the user to confirm a transaction with their 4-digit Transaction PIN
-/// (or Fingerprint / Touch ID / Face ID when biometric login is enabled).
+/// Authorizes a transaction cleanly:
+/// - If the user enabled **Fingerprint / Touch ID / Face ID for Transactions**
+///   in Settings → Security, it triggers the native biometric prompt directly
+///   (skipping the 4-digit PIN keypad!).
+/// - Otherwise (or as fallback if biometrics are cancelled/unavailable), it
+///   opens the 4-digit Transaction PIN bottom sheet.
 ///
 /// Returns `true` if authorized, `false` if cancelled.
 Future<bool> showTransactionPinSheet({
@@ -17,6 +21,23 @@ Future<bool> showTransactionPinSheet({
   required String recipient,
   required int amountNgn,
 }) async {
+  final auth = ref.read(authProvider);
+  String? fallbackNotice;
+
+  if (auth.biometricForTransactions) {
+    final bioResult = await ref
+        .read(authProvider.notifier)
+        .authorizeTransactionWithBiometrics(
+          summary: '$title (${DynovasFormatters.ngn(amountNgn)})',
+        );
+    if (bioResult.success) {
+      return true;
+    }
+    if (!context.mounted) return false;
+    fallbackNotice =
+        bioResult.message ?? 'Use your 4-digit Transaction PIN instead.';
+  }
+
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -29,6 +50,7 @@ Future<bool> showTransactionPinSheet({
       title: title,
       recipient: recipient,
       amountNgn: amountNgn,
+      initialError: fallbackNotice,
     ),
   );
   return result == true;
@@ -54,11 +76,13 @@ class _TransactionPinSheetBody extends ConsumerStatefulWidget {
     required this.title,
     required this.recipient,
     required this.amountNgn,
+    this.initialError,
   });
 
   final String title;
   final String recipient;
   final int amountNgn;
+  final String? initialError;
 
   @override
   ConsumerState<_TransactionPinSheetBody> createState() =>
@@ -70,6 +94,12 @@ class _TransactionPinSheetBodyState
   String _pin = '';
   String? _errorText;
   bool _checkingBiometrics = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _errorText = widget.initialError;
+  }
 
   void _onDigitTap(String digit) {
     if (_pin.length >= 4) return;
@@ -251,7 +281,8 @@ class _TransactionPinSheetBodyState
             _PinNumericKeypad(
               onDigitTap: _onDigitTap,
               onBackspace: _onBackspace,
-              showBiometricKey: auth.biometricEnabled,
+              showBiometricKey:
+                  auth.biometricEnabled || auth.biometricForTransactions,
               biometricIcon: biometric.icon,
               onBiometricTap: _onBiometricTap,
             ),

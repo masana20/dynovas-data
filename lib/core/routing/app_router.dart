@@ -7,8 +7,14 @@ import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/presentation/main_shell_screen.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
+import '../../features/profile/presentation/bank_settings_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/profile/presentation/referral_screen.dart';
+import '../../features/profile/presentation/security_screen.dart';
+import '../../features/profile/presentation/statement_screen.dart';
+import '../../features/profile/presentation/user_profile_screen.dart';
 import '../../features/services/presentation/services_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/support/presentation/support_screen.dart';
@@ -74,7 +80,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/transactions',
                 name: 'transactions',
-                builder: (context, state) => const HistoryScreen(),
+                builder: (context, state) => HistoryScreen(
+                  initialTransactionId: state.uri.queryParameters['txId'],
+                ),
               ),
             ],
           ),
@@ -90,10 +98,46 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/notifications',
+        name: 'notifications',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
         path: '/support',
         name: 'support',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const SupportScreen(),
+      ),
+      GoRoute(
+        path: '/settings/profile',
+        name: 'settings-profile',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const UserProfileScreen(),
+      ),
+      GoRoute(
+        path: '/settings/security',
+        name: 'settings-security',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const SecurityScreen(),
+      ),
+      GoRoute(
+        path: '/settings/statement',
+        name: 'settings-statement',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const StatementScreen(),
+      ),
+      GoRoute(
+        path: '/settings/bank',
+        name: 'settings-bank',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const BankSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/settings/referral',
+        name: 'settings-referral',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ReferralScreen(),
       ),
       GoRoute(
         path: '/buy-data',

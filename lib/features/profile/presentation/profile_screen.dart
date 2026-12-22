@@ -2,37 +2,180 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
-import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../home/providers/demo_wallet_provider.dart';
-import '../../onboarding/providers/onboarding_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  String _initialsFor(String? fullName) {
-    final cleaned = (fullName ?? '').trim();
-    if (cleaned.isEmpty) return 'DD';
-    final parts = cleaned.split(RegExp(r'\s+'));
-    if (parts.length == 1) {
-      return parts.first
-          .substring(0, parts.first.length >= 2 ? 2 : 1)
-          .toUpperCase();
+  Future<void> _showLogoutConfirmation(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Account Logout',
+                  style: AppTextStyles.headlineSmall(context),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'You are about to logout of your account. Are you sure you want to logout?',
+                  style: AppTextStyles.bodySmall(
+                    context,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('logout_cancel_btn'),
+                      onPressed: () => Navigator.of(sheetCtx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(96, 44),
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: Color(0xFFD1D5DB)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      key: const Key('logout_confirm_btn'),
+                      onPressed: () => Navigator.of(sheetCtx).pop(true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(96, 44),
+                        backgroundColor: AppColors.ctaCopper,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Logout'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await ref.read(authProvider.notifier).signOut();
+      if (!context.mounted) return;
+      context.go('/login');
     }
-    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+
+  Future<void> _showDeleteAccountConfirmation(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Delete Account',
+                  style: AppTextStyles.headlineSmall(context),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'You just selected to delete your Dynovas Data account. To ensure this was not a mistake, do you want to proceed?',
+                  style: AppTextStyles.bodySmall(
+                    context,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      key: const Key('delete_account_cancel_btn'),
+                      onPressed: () => Navigator.of(sheetCtx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(96, 44),
+                        foregroundColor: AppColors.textPrimary,
+                        side: const BorderSide(color: Color(0xFFD1D5DB)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      key: const Key('delete_account_confirm_btn'),
+                      onPressed: () => Navigator.of(sheetCtx).pop(true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(96, 44),
+                        backgroundColor: AppColors.error,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      ref.read(demoWalletProvider.notifier).resetDemoData();
+      await ref.read(authProvider.notifier).deleteAccount();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account deleted locally on this device.'),
+        ),
+      );
+      context.go('/login');
+    }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wallet = ref.watch(demoWalletProvider);
-    final auth = ref.watch(authProvider);
-    final activeUser = auth.user;
-    final biometric = auth.biometricAvailability;
-
     return Scaffold(
       backgroundColor: AppColors.pureWhite,
       body: SafeArea(
@@ -45,271 +188,55 @@ class ProfileScreen extends ConsumerWidget {
           ),
           children: [
             Text('Settings', style: AppTextStyles.headlineMedium(context)),
-            SizedBox(height: context.rs(16)),
+            SizedBox(height: context.rs(14)),
 
-            // Clean Profile Summary Row
-            Container(
-              padding: EdgeInsets.all(context.rs(14)),
-              decoration: BoxDecoration(
-                color: AppColors.warmCream,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.hairlineBorder),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: context.rs(48),
-                    height: context.rs(48),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.pureWhite,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.warmCaramel,
-                        width: 1.8,
-                      ),
-                    ),
-                    child: Text(
-                      _initialsFor(activeUser?.fullName),
-                      style: AppTextStyles.titleMedium(context),
-                    ),
-                  ),
-                  SizedBox(width: context.rs(12)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activeUser?.fullName ?? 'Dynovas Account',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.titleMedium(context),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          activeUser != null
-                              ? '${activeUser.email}${activeUser.phone.isNotEmpty ? ' • ${activeUser.phone}' : ''}'
-                              : ApiConfig.companyName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodySmall(context),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('Balance', style: AppTextStyles.labelSmall(context)),
-                      Text(
-                        DynovasFormatters.ngn(wallet.balanceNgn),
-                        style: AppTextStyles.price(
-                          context,
-                          baseSize: 13.5,
-                          color: AppColors.ctaCopper,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _SettingsMenuRow(
+              key: const Key('settings_user_profile_row'),
+              icon: Icons.person_outline_rounded,
+              label: 'User Profile',
+              onTap: () => context.push('/settings/profile'),
             ),
-
-            SizedBox(height: context.rs(22)),
-            Text(
-              'Security & Sign-In',
-              style: AppTextStyles.titleLarge(context),
+            _SettingsMenuRow(
+              key: const Key('settings_security_row'),
+              icon: Icons.lock_outline_rounded,
+              label: 'Security',
+              onTap: () => context.push('/settings/security'),
             ),
-            SizedBox(height: context.rs(8)),
-
-            SwitchListTile(
-              key: const Key('profile_biometric_switch'),
-              contentPadding: EdgeInsets.zero,
-              secondary: _SettingIconCircle(icon: biometric.icon),
-              title: Text(
-                '${biometric.primaryLabel} Login',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              subtitle: Text(
-                auth.biometricEnabled
-                    ? 'Active for quick login & purchase authorization'
-                    : 'Use fingerprint, Touch ID, or Face ID',
-                style: AppTextStyles.bodySmall(context),
-              ),
-              activeThumbColor: AppColors.pureWhite,
-              activeTrackColor: AppColors.ctaCopper,
-              value: auth.biometricEnabled,
-              onChanged: (value) async {
-                final result = await ref
-                    .read(authProvider.notifier)
-                    .setBiometricEnabled(value);
-                if (!context.mounted) return;
-                if (result.message != null) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(result.message!)));
-                }
-              },
+            _SettingsMenuRow(
+              key: const Key('settings_statement_row'),
+              icon: Icons.calendar_month_outlined,
+              label: 'Statement of Account',
+              onTap: () => context.push('/settings/statement'),
             ),
-            const Divider(color: AppColors.hairlineBorder),
-            ListTile(
-              key: const Key('profile_tx_pin_tile'),
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingIconCircle(icon: Icons.pin_outlined),
-              title: Text(
-                auth.hasCustomPin
-                    ? 'Change Transaction PIN'
-                    : 'Set 4-Digit Transaction PIN',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              subtitle: Text(
-                auth.hasCustomPin
-                    ? 'Custom 4-digit purchase PIN is active'
-                    : 'Default preview PIN (1234) — tap to personalize',
-                style: AppTextStyles.bodySmall(context),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
-              onTap: () async {
-                final updated = await showSetTransactionPinSheet(
-                  context: context,
-                );
-                if (updated && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('4-digit Transaction PIN updated.'),
-                    ),
-                  );
-                }
-              },
-            ),
-            const Divider(color: AppColors.hairlineBorder),
-            ListTile(
-              key: const Key('profile_auth_action_tile'),
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                  color: AppColors.errorBg,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.logout_rounded,
-                  color: AppColors.error,
-                  size: 19,
-                ),
-              ),
-              title: Text(
-                'Sign Out',
-                style: AppTextStyles.titleSmall(
-                  context,
-                  color: AppColors.error,
-                ),
-              ),
-              subtitle: Text(
-                'Lock session and return to login screen',
-                style: AppTextStyles.bodySmall(context),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
-              onTap: () async {
-                await ref.read(authProvider.notifier).signOut();
-                if (!context.mounted) return;
-                context.go('/login');
-              },
-            ),
-
-            SizedBox(height: context.rs(22)),
-            Text(
-              'Support & Preferences',
-              style: AppTextStyles.titleLarge(context),
-            ),
-            SizedBox(height: context.rs(8)),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingIconCircle(
-                icon: Icons.support_agent_outlined,
-              ),
-              title: Text(
-                'Help & Customer Support',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              subtitle: Text(
-                ApiConfig.supportEmail,
-                style: AppTextStyles.bodySmall(context),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
+            _SettingsMenuRow(
+              key: const Key('settings_support_row'),
+              icon: Icons.support_agent_outlined,
+              label: 'Customer Support',
               onTap: () => context.push('/support'),
             ),
-            const Divider(color: AppColors.hairlineBorder),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingIconCircle(icon: Icons.slideshow_outlined),
-              title: Text(
-                'Replay Onboarding',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              subtitle: Text(
-                'View the 3-slide welcome screens again',
-                style: AppTextStyles.bodySmall(context),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
-              onTap: () async {
-                await ref.read(onboardingRepositoryProvider).reset();
-                if (!context.mounted) return;
-                context.go('/onboarding');
-              },
+            _SettingsMenuRow(
+              key: const Key('settings_bank_row'),
+              icon: Icons.account_balance_outlined,
+              label: 'Bank Settings',
+              onTap: () => context.push('/settings/bank'),
             ),
-            const Divider(color: AppColors.hairlineBorder),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingIconCircle(icon: Icons.refresh_rounded),
-              title: Text(
-                'Reset Demo Wallet & History',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              subtitle: Text(
-                'Restore initial preview balance and sample records',
-                style: AppTextStyles.bodySmall(context),
-              ),
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
-              onTap: () {
-                ref.read(demoWalletProvider.notifier).resetDemoData();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Demo balance and history restored.'),
-                  ),
-                );
-              },
+            _SettingsMenuRow(
+              key: const Key('settings_referral_row'),
+              icon: Icons.share_outlined,
+              label: 'Referral',
+              onTap: () => context.push('/settings/referral'),
             ),
-            const Divider(color: AppColors.hairlineBorder),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const _SettingIconCircle(icon: Icons.verified_outlined),
-              title: Text(
-                'App Version',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              trailing: Text(
-                '1.0.0 (${ApiConfig.kUseMockData ? 'Preview' : 'Live'})',
-                style: AppTextStyles.labelSmall(context),
-              ),
+            _SettingsMenuRow(
+              key: const Key('profile_auth_action_tile'),
+              icon: Icons.logout_rounded,
+              label: 'Log out',
+              onTap: () => _showLogoutConfirmation(context, ref),
+            ),
+            _SettingsMenuRow(
+              key: const Key('settings_delete_account_row'),
+              icon: Icons.delete_outline_rounded,
+              label: 'Delete Account',
+              onTap: () => _showDeleteAccountConfirmation(context, ref),
             ),
           ],
         ),
@@ -318,21 +245,56 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _SettingIconCircle extends StatelessWidget {
-  const _SettingIconCircle({required this.icon});
+class _SettingsMenuRow extends StatelessWidget {
+  const _SettingsMenuRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: const BoxDecoration(
-        color: AppColors.softCopperTint,
-        shape: BoxShape.circle,
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: context.rs(13)),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.warmBorder)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: context.rs(40),
+              height: context.rs(40),
+              decoration: BoxDecoration(
+                color: AppColors.ctaCopper,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: AppColors.pureWhite, size: 20),
+            ),
+            SizedBox(width: context.rs(14)),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.bodyLarge(context),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.ctaCopper,
+              size: 20,
+            ),
+          ],
+        ),
       ),
-      child: Icon(icon, color: const Color(0xFF374151), size: 19),
     );
   }
 }

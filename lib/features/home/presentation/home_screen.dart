@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../history/presentation/history_screen.dart';
+import '../../notifications/providers/notifications_provider.dart';
 import '../providers/demo_wallet_provider.dart';
 
 class _PromoSlide {
@@ -84,86 +84,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
   }
 
-  void _showNotificationsSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: AppColors.pureWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Notifications',
-                  style: AppTextStyles.headlineSmall(context),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.warmCream,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: const BoxDecoration(
-                          color: AppColors.softCopperTint,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.notifications_active_outlined,
-                          color: AppColors.richMahogany,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Welcome to Dynovas Data',
-                              style: AppTextStyles.titleSmall(context),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Explore instant data, airtime, cable TV, electricity & exam PIN flows. ${ApiConfig.demoBannerMessage}',
-                              style: AppTextStyles.bodySmall(context),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => Navigator.of(sheetCtx).pop(),
-                  child: const Text('Close'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
     final auth = ref.watch(authProvider);
+    final unreadNotifications = ref.watch(notificationsProvider).unreadCount;
     final displayName = auth.user?.fullName ?? 'Dynovas User';
     final initials = _initialsFor(auth.user?.fullName);
     final recentTx = wallet.transactions.take(4).toList();
@@ -274,14 +199,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                         SizedBox(width: context.rs(6)),
                         InkWell(
-                          onTap: () => _showNotificationsSheet(context),
+                          key: const Key('home_notifications_btn'),
+                          onTap: () => context.push('/notifications'),
                           borderRadius: BorderRadius.circular(99),
-                          child: const Padding(
-                            padding: EdgeInsets.all(6),
-                            child: Icon(
-                              Icons.notifications_none_rounded,
-                              color: AppColors.textPrimary,
-                              size: 23,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: AppColors.textPrimary,
+                                  size: 23,
+                                ),
+                                if (unreadNotifications > 0)
+                                  Positioned(
+                                    right: -3,
+                                    top: -3,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 1,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 16,
+                                        minHeight: 16,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.ctaCopper,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        unreadNotifications > 9
+                                            ? '9+'
+                                            : '$unreadNotifications',
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.pureWhite,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),

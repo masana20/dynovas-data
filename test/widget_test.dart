@@ -7,6 +7,37 @@ import 'package:dynovas_data/app.dart';
 import 'package:dynovas_data/core/utils/app_text_styles.dart';
 import 'package:dynovas_data/features/auth/providers/auth_provider.dart';
 import 'package:dynovas_data/features/auth/services/biometric_auth_service.dart';
+import 'package:dynovas_data/features/notifications/models/app_notification.dart';
+import 'package:dynovas_data/features/notifications/providers/notifications_provider.dart';
+import 'package:dynovas_data/features/notifications/services/push_notification_service.dart';
+
+class _FakePushNotificationService extends PushNotificationService {
+  void Function(String? payload)? onTap;
+  final List<NotificationRouteTarget> sentTargets = [];
+
+  @override
+  Future<bool> initialize({
+    required void Function(String? payload) onNotificationTap,
+  }) async {
+    onTap = onNotificationTap;
+    return true;
+  }
+
+  @override
+  Future<bool> showLocalPush({
+    required int id,
+    required String title,
+    required String body,
+    required NotificationRouteTarget target,
+  }) async {
+    sentTargets.add(target);
+    return true;
+  }
+
+  void simulateUserTap(String payload) {
+    onTap?.call(payload);
+  }
+}
 
 class _FakeBiometricService extends BiometricAuthService {
   _FakeBiometricService({this.shouldSucceed = true});
@@ -65,6 +96,9 @@ void main() {
         overrides: [
           biometricAuthServiceProvider.overrideWithValue(
             _FakeBiometricService(),
+          ),
+          pushNotificationServiceProvider.overrideWithValue(
+            _FakePushNotificationService(),
           ),
         ],
         child: const DynovasDataApp(),
@@ -492,6 +526,9 @@ void main() {
         ProviderScope(
           overrides: [
             biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
+            pushNotificationServiceProvider.overrideWithValue(
+              _FakePushNotificationService(),
+            ),
           ],
           child: const DynovasDataApp(),
         ),
@@ -553,10 +590,24 @@ void main() {
       // Signed in -> Home visible
       expect(find.text('Transaction Balance'), findsOneWidget);
 
-      // Open Settings tab -> verify user name & Sign Out
+      // Open Settings tab -> check User Profile & Security, then Log out via bottom sheet
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Anas Sadiq'), findsOneWidget);
+      expect(find.text('User Profile'), findsOneWidget);
+      expect(find.text('Delete Account'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_user_profile_row')));
+      await tester.pumpAndSettle();
+      expect(find.text('Anas Sadiq'), findsWidgets);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings_security_row')));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Pin'), findsOneWidget);
+      expect(find.text('2-Factor authentication'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
       final signOutTile = find.byKey(const Key('profile_auth_action_tile'));
       await tester.scrollUntilVisible(
@@ -566,6 +617,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(signOutTile);
+      await tester.pumpAndSettle();
+
+      // Confirm Logout inside the new Account Logout bottom sheet
+      expect(find.text('Account Logout'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('logout_confirm_btn')));
       await tester.pumpAndSettle();
 
       // Back on Login screen with personalized greeting + biometric sign-in ready
@@ -583,6 +639,141 @@ void main() {
 
       expect(fakeBiometrics.authCalls, equals(1));
       expect(find.text('Transaction Balance'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Biometric for Transactions authorizes purchases directly instead of Transaction PIN',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeBiometrics = _FakeBiometricService(shouldSucceed: true);
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
+            pushNotificationServiceProvider.overrideWithValue(
+              _FakePushNotificationService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Enable Fingerprint / Face ID for Transactions inside Settings -> Security
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_security_row')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('security_biometric_tx_switch')));
+      await tester.pumpAndSettle();
+      expect(fakeBiometrics.authCalls, equals(1));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      // Go back to Home -> Buy Data -> submit authorizes via Biometric directly (no PIN keypad)
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Buy Data'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sample'));
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.textContaining('Test Data Purchase');
+      await tester.scrollUntilVisible(
+        submitBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      // Biometric prompted directly & PIN keypad was skipped
+      expect(fakeBiometrics.authCalls, equals(2));
+      expect(find.text('Enter Transaction PIN'), findsNothing);
+      expect(find.textContaining('Preview Order Recorded'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Push notification payloads route directly to Data screen and Transaction receipts',
+    (WidgetTester tester) async {
+      // Unit verify route payload parsing for backend/FCM payloads
+      expect(
+        NotificationRouteTarget.fromPayload('data')?.toUriString(),
+        equals('/buy-data'),
+      );
+      expect(
+        NotificationRouteTarget.fromPayload(
+          '{"route":"cable","provider":"DStv"}',
+        )?.toUriString(),
+        equals('/cable-tv?provider=DStv'),
+      );
+      expect(
+        NotificationRouteTarget.fromPayload(
+          '{"route":"/transactions","txId":"tx_001"}',
+        )?.toUriString(),
+        equals('/transactions?txId=tx_001'),
+      );
+
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakePush = _FakePushNotificationService();
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_email': 'tester@dynovasdata.com',
+        'dynovas_auth_full_name': 'Dynovas Tester',
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            biometricAuthServiceProvider.overrideWithValue(
+              _FakeBiometricService(),
+            ),
+            pushNotificationServiceProvider.overrideWithValue(fakePush),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Open Notifications inbox from Home bell and tap Buy Data promo item
+      await tester.tap(find.byKey(const Key('home_notifications_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Notifications'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('notif_item_notif_002')));
+      await tester.pumpAndSettle();
+      expect(find.text('Buy Mobile Data'), findsOneWidget);
+
+      // Simulate tapping an OS push notification for a Transaction Receipt
+      fakePush.simulateUserTap('{"route":"/transactions","txId":"tx_001"}');
+      await tester.pumpAndSettle();
+      expect(find.text('Transaction Receipt'), findsOneWidget);
+      expect(find.text('DYN-20261220-001'), findsOneWidget);
     },
   );
 }

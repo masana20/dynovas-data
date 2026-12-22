@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/utils/formatters.dart';
+import '../../notifications/models/app_notification.dart';
+import '../../notifications/providers/notifications_provider.dart';
 
 class DemoWalletState {
   const DemoWalletState({
@@ -27,7 +30,7 @@ class DemoWalletState {
 }
 
 class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
-  DemoWalletNotifier()
+  DemoWalletNotifier(this._ref)
     : super(
         DemoWalletState(
           balanceNgn: MockData.initialDemoBalanceNgn,
@@ -36,7 +39,25 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
         ),
       );
 
+  final Ref _ref;
   int _seq = 100;
+
+  NotificationCategory _mapNotifCategory(TransactionCategory category) {
+    switch (category) {
+      case TransactionCategory.data:
+        return NotificationCategory.data;
+      case TransactionCategory.airtime:
+        return NotificationCategory.airtime;
+      case TransactionCategory.cable:
+        return NotificationCategory.cable;
+      case TransactionCategory.electricity:
+        return NotificationCategory.electricity;
+      case TransactionCategory.exam:
+        return NotificationCategory.exam;
+      case TransactionCategory.funding:
+        return NotificationCategory.wallet;
+    }
+  }
 
   void toggleBalanceVisibility() {
     state = state.copyWith(balanceHidden: !state.balanceHidden);
@@ -68,6 +89,18 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
       balanceNgn: updatedBalance,
       transactions: [tx, ...state.transactions],
     );
+    _ref
+        .read(notificationsProvider.notifier)
+        .sendPushAndRecord(
+          title: '$title Successful',
+          body:
+              '${DynovasFormatters.ngn(amountNgn)} for $recipient (${tx.reference}). Tap to view receipt.',
+          category: _mapNotifCategory(category),
+          target: NotificationRouteTarget(
+            route: '/transactions',
+            transactionId: tx.id,
+          ),
+        );
     return tx;
   }
 
@@ -94,6 +127,17 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
       balanceNgn: state.balanceNgn + amountNgn,
       transactions: [tx, ...state.transactions],
     );
+    _ref
+        .read(notificationsProvider.notifier)
+        .sendPushAndRecord(
+          title: 'Wallet Credited (${DynovasFormatters.ngn(amountNgn)})',
+          body: '$title via $provider. Tap to view receipt.',
+          category: NotificationCategory.wallet,
+          target: NotificationRouteTarget(
+            route: '/transactions',
+            transactionId: tx.id,
+          ),
+        );
     return tx;
   }
 
@@ -108,5 +152,5 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
 
 final demoWalletProvider =
     StateNotifierProvider<DemoWalletNotifier, DemoWalletState>(
-      (ref) => DemoWalletNotifier(),
+      (ref) => DemoWalletNotifier(ref),
     );

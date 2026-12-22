@@ -12,7 +12,9 @@ import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({super.key, this.initialTransactionId});
+
+  final String? initialTransactionId;
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -21,6 +23,36 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   String _selectedService = 'All service';
   String _selectedStatus = 'All Status';
+  String? _handledInitialTxId;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleOpenInitialReceipt(widget.initialTransactionId);
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTransactionId != oldWidget.initialTransactionId) {
+      _scheduleOpenInitialReceipt(widget.initialTransactionId);
+    }
+  }
+
+  void _scheduleOpenInitialReceipt(String? txId) {
+    if (txId == null || txId.isEmpty || txId == _handledInitialTxId) return;
+    _handledInitialTxId = txId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final txs = ref.read(demoWalletProvider).transactions;
+      for (final tx in txs) {
+        if (tx.id == txId || tx.reference == txId) {
+          showTransactionReceiptSheet(context, tx);
+          return;
+        }
+      }
+    });
+  }
 
   static const List<String> _serviceOptions = [
     'All service',
@@ -488,6 +520,8 @@ class TransactionListTile extends StatelessWidget {
 void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
   showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     backgroundColor: AppColors.pureWhite,
     shape: const RoundedRectangleBorder(
@@ -495,7 +529,8 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
     ),
     builder: (sheetCtx) {
       return SafeArea(
-        child: Padding(
+        top: false,
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -504,10 +539,15 @@ void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Transaction Receipt',
-                    style: AppTextStyles.headlineSmall(context),
+                  Expanded(
+                    child: Text(
+                      'Transaction Receipt',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.headlineSmall(context),
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     tx.status,
                     style: AppTextStyles.labelMedium(
