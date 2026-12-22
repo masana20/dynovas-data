@@ -18,17 +18,20 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen>
+    with WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _submitting = false;
+  bool _autoBiometricAttempted = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(() async {
       final authNotifier = ref.read(authProvider.notifier);
       if (!ref.read(authProvider).initialized) {
@@ -36,15 +39,48 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else {
         await authNotifier.refreshBiometricAvailability();
       }
-      final saved = ref.read(authProvider).savedUser;
-      if (saved != null && _identifierController.text.isEmpty && mounted) {
+      if (!mounted) return;
+      final auth = ref.read(authProvider);
+      final saved = auth.savedUser;
+      if (saved != null && _identifierController.text.isEmpty) {
         _identifierController.text = saved.email;
+      }
+
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      final isForeground =
+          lifecycle == null || lifecycle == AppLifecycleState.resumed;
+      if (isForeground) {
+        await _maybeAutoTriggerBiometric();
       }
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _maybeAutoTriggerBiometric();
+    }
+  }
+
+  Future<void> _maybeAutoTriggerBiometric() async {
+    if (_autoBiometricAttempted || !mounted) return;
+    final auth = ref.read(authProvider);
+    if (!auth.sessionLocked ||
+        !auth.canUseBiometricLogin ||
+        auth.isAuthenticated ||
+        ref.read(apiClientProvider).useMockMode) {
+      return;
+    }
+    _autoBiometricAttempted = true;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (mounted && !ref.read(authProvider).isAuthenticated) {
+      await _handleBiometricLogin();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -75,7 +111,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
       await _afterLoginSync();
       if (!mounted) return;
-      context.go('/home');
+      if (!ref
+          .read(notificationsProvider.notifier)
+          .consumePendingNavigation()) {
+        context.go('/home');
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -93,7 +133,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (result.success) {
       await _afterLoginSync();
       if (!mounted) return;
-      context.go('/home');
+      if (!ref
+          .read(notificationsProvider.notifier)
+          .consumePendingNavigation()) {
+        context.go('/home');
+      }
     } else if (result.message != null) {
       ScaffoldMessenger.of(
         context,
@@ -205,7 +249,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
                 SizedBox(height: context.rs(6)),
                 Text(
-                  'Access instant mobile data, airtime, cable TV, electricity & exam PINs.',
+                  auth.sessionLocked
+                      ? 'Session locked for your security. Verify with ${biometric.primaryLabel} or your password to continue.'
+                      : 'Access instant mobile data, airtime, cable TV, electricity & exam PINs.',
                   textAlign: TextAlign.center,
                   style: AppTextStyles.bodySmall(context),
                 ),

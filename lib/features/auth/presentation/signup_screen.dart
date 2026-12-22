@@ -26,11 +26,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  final _pinController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
-  bool _enableBiometric = true;
   bool _submitting = false;
 
   @override
@@ -41,7 +39,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _pinController.dispose();
     super.dispose();
   }
 
@@ -51,8 +48,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
     setState(() => _submitting = true);
     try {
-      final rawPin = _pinController.text.trim();
-      final bioGranted = await ref
+      await ref
           .read(authProvider.notifier)
           .signUp(
             fullName: _fullNameController.text,
@@ -60,8 +56,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             email: _emailController.text,
             phone: DynovasFormatters.normalizePhone(_phoneController.text),
             password: _passwordController.text,
-            transactionPin: rawPin.length == 4 ? rawPin : null,
-            enableBiometric: _enableBiometric,
+            enableBiometric: false,
           );
       final fcmToken = ref.read(notificationsProvider).fcmToken;
       if (fcmToken != null && fcmToken.isNotEmpty) {
@@ -72,17 +67,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         ref.read(notificationsProvider.notifier).syncFromBackend(),
       ]);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            bioGranted
-                ? 'Account created! Quick biometric login is enabled.'
-                : (_enableBiometric
-                      ? 'Account created! Enable biometrics anytime in Settings → Security.'
-                      : 'Account created! Welcome to Dynovas Data.'),
-          ),
-        ),
-      );
       context.go('/home');
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -96,8 +80,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final biometric = ref.watch(authProvider).biometricAvailability;
-
     return Scaffold(
       backgroundColor: AppColors.warmSurfaceTint,
       appBar: AppBar(title: const Text('Create Account')),
@@ -325,85 +307,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                 color: AppColors.textSecondary,
                               ),
                             ),
-                          ),
-                        ),
-                        SizedBox(height: context.rs(14)),
-
-                        Text(
-                          '4-Digit Transaction PIN (Optional)',
-                          style: AppTextStyles.labelLarge(
-                            context,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        SizedBox(height: context.rs(8)),
-                        TextFormField(
-                          key: const Key('signup_pin_field'),
-                          controller: _pinController,
-                          keyboardType: TextInputType.number,
-                          obscureText: true,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(4),
-                          ],
-                          validator: (v) {
-                            final trimmed = (v ?? '').trim();
-                            if (trimmed.isEmpty) return null;
-                            if (trimmed.length != 4) {
-                              return 'Enter exactly 4 digits';
-                            }
-                            if (const {
-                              '0000',
-                              '1111',
-                              '1234',
-                              '2222',
-                              '4321',
-                            }.contains(trimmed)) {
-                              return 'Choose a stronger PIN (avoid 1234 or repeated digits)';
-                            }
-                            return null;
-                          },
-                          decoration: const InputDecoration(
-                            hintText: 'e.g. 2468 (used to approve purchases)',
-                            prefixIcon: Icon(
-                              Icons.pin_outlined,
-                              color: AppColors.richMahogany,
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: context.rs(16)),
-
-                        // Biometric Login Toggle
-                        Material(
-                          color: AppColors.warmCream,
-                          clipBehavior: Clip.antiAlias,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: AppColors.warmBorder),
-                          ),
-                          child: SwitchListTile(
-                            key: const Key('signup_biometric_switch'),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            secondary: Icon(
-                              biometric.icon,
-                              color: AppColors.richMahogany,
-                            ),
-                            title: Text(
-                              'Enable ${biometric.primaryLabel}',
-                              style: AppTextStyles.titleSmall(context),
-                            ),
-                            subtitle: Text(
-                              'Sign back in faster using your fingerprint, Touch ID, or Face ID',
-                              style: AppTextStyles.labelSmall(context),
-                            ),
-                            activeThumbColor: AppColors.pureWhite,
-                            activeTrackColor: AppColors.richMahogany,
-                            value: _enableBiometric,
-                            onChanged: (v) =>
-                                setState(() => _enableBiometric = v),
                           ),
                         ),
                         SizedBox(height: context.rs(18)),

@@ -50,6 +50,19 @@ class BiometricAuthService {
     : _localAuth = localAuth ?? LocalAuthentication();
 
   final LocalAuthentication _localAuth;
+  bool _promptActive = false;
+  DateTime? _lastPromptEndedAt;
+
+  /// True while a native OS biometric prompt is visible or just closed,
+  /// preventing the app lifecycle observer from misinterpreting the system
+  /// biometric sheet as the user minimizing the app.
+  bool get shouldSuppressLifecycleLock {
+    if (_promptActive) return true;
+    final ended = _lastPromptEndedAt;
+    if (ended == null) return false;
+    return DateTime.now().difference(ended) <
+        const Duration(milliseconds: 1500);
+  }
 
   Future<BiometricAvailability> checkAvailability() async {
     try {
@@ -96,6 +109,7 @@ class BiometricAuthService {
   }
 
   Future<BiometricAuthResult> authenticate({required String reason}) async {
+    _promptActive = true;
     try {
       final supported = await _localAuth.isDeviceSupported().timeout(
         const Duration(seconds: 3),
@@ -173,6 +187,9 @@ class BiometricAuthService {
         success: false,
         message: 'Unable to open system biometric prompt right now.',
       );
+    } finally {
+      _promptActive = false;
+      _lastPromptEndedAt = DateTime.now();
     }
   }
 }

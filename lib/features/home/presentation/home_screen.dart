@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../auth/presentation/first_login_security_dialog.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../history/presentation/history_screen.dart';
 import '../../notifications/providers/notifications_provider.dart';
@@ -38,6 +39,29 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _promoController = PageController();
   int _promoIndex = 0;
+  bool _securityPromptOpen = false;
+
+  void _maybeShowFirstLoginSecurityDialog(AuthState auth) {
+    if (_securityPromptOpen ||
+        !auth.isAuthenticated ||
+        !auth.needsFirstLoginSecuritySetup) {
+      return;
+    }
+    _securityPromptOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _securityPromptOpen = false;
+        return;
+      }
+      final current = ref.read(authProvider);
+      if (current.isAuthenticated && current.needsFirstLoginSecuritySetup) {
+        await showFirstLoginSecurityDialog(context, ref);
+      }
+      if (mounted) {
+        _securityPromptOpen = false;
+      }
+    });
+  }
 
   static const List<_PromoSlide> _promos = [
     _PromoSlide(
@@ -88,6 +112,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
     final auth = ref.watch(authProvider);
+    _maybeShowFirstLoginSecurityDialog(auth);
     final unreadNotifications = ref.watch(notificationsProvider).unreadCount;
     final displayName = auth.user?.fullName ?? 'Dynovas User';
     final initials = _initialsFor(auth.user?.fullName);

@@ -186,6 +186,8 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     }
   }
 
+  NotificationRouteTarget? _pendingTarget;
+
   /// Navigates cleanly to any validated [NotificationRouteTarget].
   void navigateToTarget(NotificationRouteTarget target) {
     final uri = target.toUriString();
@@ -198,10 +200,32 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
   /// Called when the user taps an OS push notification banner (foreground,
   /// background, or cold start) or a remote FCM/APNs data payload.
+  /// If the session is locked/unauthenticated, queues the destination until
+  /// the user unlocks with Fingerprint / Face ID or Password.
   void handleRawPayloadTap(String? rawPayload) {
     final target = NotificationRouteTarget.fromPayload(rawPayload);
     if (target == null) return;
+    if (!_ref.read(authProvider).isAuthenticated) {
+      _pendingTarget = target;
+      _router.go('/login');
+      return;
+    }
     navigateToTarget(target);
+  }
+
+  /// Navigates to any push notification target tapped while the app was locked.
+  /// Returns true if a pending route was consumed.
+  bool consumePendingNavigation() {
+    final target = _pendingTarget;
+    if (target == null) return false;
+    _pendingTarget = null;
+    if (target.isShellTab) {
+      _router.go(target.toUriString());
+    } else {
+      _router.go('/home');
+      Future.microtask(() => _router.push(target.toUriString()));
+    }
+    return true;
   }
 
   /// Records the notification inside the in-app inbox AND triggers a real

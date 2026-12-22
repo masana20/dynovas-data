@@ -152,6 +152,14 @@ void main() {
     await tester.tap(loginSubmit);
     await tester.pumpAndSettle();
 
+    // First-login security setup popup appears immediately after login
+    expect(
+      find.byKey(const Key('first_login_security_dialog')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('first_login_setup_skip_btn')));
+    await tester.pumpAndSettle();
+
     // Home preview shell visible
     expect(find.text('Transaction Balance'), findsOneWidget);
     expect(find.text('Quick services'), findsOneWidget);
@@ -572,7 +580,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Join Dynovas Data'), findsOneWidget);
 
-      // Fill registration form (biometric toggle defaults ON)
+      // Sign Up no longer shows Transaction PIN or Biometric toggles
+      expect(find.byKey(const Key('signup_pin_field')), findsNothing);
+      expect(find.byKey(const Key('signup_biometric_switch')), findsNothing);
+
+      // Fill clean registration form
       await tester.enterText(
         find.byKey(const Key('signup_fullname_field')),
         'Anas Sadiq',
@@ -608,7 +620,23 @@ void main() {
       await tester.tap(signupSubmit);
       await tester.pumpAndSettle();
 
-      // Signed in -> Home visible
+      // First-login security setup popup dialog appears on Home
+      expect(
+        find.byKey(const Key('first_login_security_dialog')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const Key('first_login_pin_field')),
+        '2468',
+      );
+      await tester.enterText(
+        find.byKey(const Key('first_login_confirm_pin_field')),
+        '2468',
+      );
+      await tester.tap(find.byKey(const Key('first_login_setup_submit_btn')));
+      await tester.pumpAndSettle();
+
+      // Signed in -> Home visible and security setup completed
       expect(find.text('Transaction Balance'), findsOneWidget);
 
       // Open Settings tab -> check User Profile & Security, then Log out via bottom sheet
@@ -844,4 +872,71 @@ void main() {
     expect(tx.amountNgn, equals(2000));
     expect(tx.meta['token'], equals('1234-5678-9012-3456-7890'));
   });
+
+  testWidgets(
+    'Minimizing the app locks session and requires Fingerprint / Face ID or Password on return',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1170, 2532);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeBiometrics = _FakeBiometricService(shouldSucceed: true);
+      SharedPreferences.setMockInitialValues({
+        'dynovas_onboarding_seen': true,
+        'dynovas_auth_logged_in': true,
+        'dynovas_auth_biometric_enabled': true,
+        'dynovas_auth_email': 'muhammad@dynovasdata.com',
+        'dynovas_auth_full_name': 'Muhammad Sani',
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
+            biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
+            pushNotificationServiceProvider.overrideWithValue(
+              _FakePushNotificationService(),
+            ),
+          ],
+          child: const DynovasDataApp(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1900));
+      await tester.pumpAndSettle();
+
+      // Authenticated on Home
+      expect(find.text('Transaction Balance'), findsOneWidget);
+
+      // Simulate user minimizing/backgrounding the app
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+
+      // Simulate user returning to the app
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      // Session is locked on Login screen requiring Biometric or Password
+      expect(find.text('Welcome back, Muhammad'), findsOneWidget);
+      expect(
+        find.textContaining('Session locked for your security'),
+        findsOneWidget,
+      );
+      expect(find.text('Transaction Balance'), findsNothing);
+
+      // Unlock cleanly with Fingerprint / Face ID
+      final biometricBtn = find.byKey(const Key('login_biometric_btn'));
+      await tester.scrollUntilVisible(
+        biometricBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(biometricBtn);
+      await tester.pumpAndSettle();
+
+      expect(fakeBiometrics.authCalls, equals(1));
+      expect(find.text('Transaction Balance'), findsOneWidget);
+    },
+  );
 }

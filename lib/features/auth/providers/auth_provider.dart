@@ -91,6 +91,8 @@ class AuthState {
     required this.biometricAvailability,
     required this.transactionPin,
     required this.hasCustomPin,
+    this.sessionLocked = false,
+    this.needsFirstLoginSecuritySetup = false,
     this.user,
     this.savedUser,
   });
@@ -106,6 +108,8 @@ class AuthState {
     biometricAvailability: BiometricAvailability.unavailable,
     transactionPin: defaultPreviewPin,
     hasCustomPin: false,
+    sessionLocked: false,
+    needsFirstLoginSecuritySetup: false,
   );
 
   final bool initialized;
@@ -116,6 +120,8 @@ class AuthState {
   final BiometricAvailability biometricAvailability;
   final String transactionPin;
   final bool hasCustomPin;
+  final bool sessionLocked;
+  final bool needsFirstLoginSecuritySetup;
   final AuthUser? user;
   final AuthUser? savedUser;
 
@@ -130,6 +136,8 @@ class AuthState {
     BiometricAvailability? biometricAvailability,
     String? transactionPin,
     bool? hasCustomPin,
+    bool? sessionLocked,
+    bool? needsFirstLoginSecuritySetup,
     AuthUser? user,
     bool clearUser = false,
     AuthUser? savedUser,
@@ -146,6 +154,9 @@ class AuthState {
           biometricAvailability ?? this.biometricAvailability,
       transactionPin: transactionPin ?? this.transactionPin,
       hasCustomPin: hasCustomPin ?? this.hasCustomPin,
+      sessionLocked: sessionLocked ?? this.sessionLocked,
+      needsFirstLoginSecuritySetup:
+          needsFirstLoginSecuritySetup ?? this.needsFirstLoginSecuritySetup,
       user: clearUser ? null : (user ?? this.user),
       savedUser: clearSavedUser ? null : (savedUser ?? this.savedUser),
     );
@@ -158,6 +169,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final BiometricAuthService _biometricService;
   final ApiClient _api;
 
+  // Short-lived in-memory password kept only for the immediate first-login
+  // security setup dialog (never persisted to disk, cleared on lock/logout).
+  String? _sessionStepUpPassword;
+
   static const _kLoggedIn = 'dynovas_auth_logged_in';
   static const _kBiometricEnabled = 'dynovas_auth_biometric_enabled';
   static const _kBiometricTx = 'dynovas_auth_biometric_tx';
@@ -167,6 +182,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const _kUsername = 'dynovas_auth_username';
   static const _kEmail = 'dynovas_auth_email';
   static const _kPhone = 'dynovas_auth_phone';
+
+  String _firstLoginSetupKey(String email) =>
+      'dynovas_first_login_setup_${email.trim().toLowerCase()}';
 
   bool get isLiveApi => !_api.useMockMode;
 
@@ -220,85 +238,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
     }
 
-    // Live API session hydration: verify stored JWT via GET /users/me
-    if (isLiveApi && isLoggedIn) {
-      final token = await _api.tokenStorage.getAccessToken();
-      if (token != null && token.isNotEmpty) {
-        try {
-          final res = await _api.get('/users/me');
-          final userJson =
-              (res['data'] as Map<String, dynamic>)['user']
-                  as Map<String, dynamic>;
-          final liveUser = AuthUser.fromApiJson(userJson);
-          final liveBioLogin = userJson['biometricLoginEnabled'] == true;
-          final liveBioTx = userJson['biometricForTransactions'] == true;
-          final live2fa = userJson['twoFactorEnabled'] == true;
-          final liveCustomPin = userJson['hasCustomPin'] == true;
-
-          await _persistUserPrefs(
-            prefs,
-            liveUser,
-            loggedIn: true,
-            biometricEnabled: liveBioLogin,
-            biometricTx: liveBioTx,
-            twoFactorEnabled: live2fa,
-          );
-
-          state = AuthState(
-            initialized: true,
-            isAuthenticated: true,
-            biometricEnabled: liveBioLogin,
-            biometricForTransactions: liveBioTx,
-            twoFactorEnabled: live2fa,
-            biometricAvailability: availability,
-            transactionPin: hasCustomPin
-                ? storedPin
-                : AuthState.defaultPreviewPin,
-            hasCustomPin: liveCustomPin,
-            user: liveUser,
-            savedUser: liveUser,
-          );
-          return;
-        } on ApiException catch (e) {
-          if (e.statusCode == 401) {
-            await _api.tokenStorage.clearSessionTokens();
-            await prefs.setBool(_kLoggedIn, false);
-            state = AuthState(
-              initialized: true,
-              isAuthenticated: false,
-              biometricEnabled: biometricEnabled,
-              biometricForTransactions: biometricForTransactions,
-              twoFactorEnabled: twoFactorEnabled,
-              biometricAvailability: availability,
-              transactionPin: hasCustomPin
-                  ? storedPin
-                  : AuthState.defaultPreviewPin,
-              hasCustomPin: hasCustomPin,
-              user: null,
-              savedUser: savedUser,
-            );
-            return;
-          }
-          // Network offline — keep cached session cleanly
-        }
-      } else {
-        await prefs.setBool(_kLoggedIn, false);
-        state = AuthState(
-          initialized: true,
-          isAuthenticated: false,
-          biometricEnabled: biometricEnabled,
-          biometricForTransactions: biometricForTransactions,
-          twoFactorEnabled: twoFactorEnabled,
-          biometricAvailability: availability,
-          transactionPin: hasCustomPin
-              ? storedPin
-              : AuthState.defaultPreviewPin,
-          hasCustomPin: hasCustomPin,
-          user: null,
-          savedUser: savedUser,
-        );
-        return;
-      }
+    // Bank-grade cold-start lock (live app): whenever the app is reopened after
+    // being cleared from RAM, always require Fingerprint / Face ID or Password
+    // before accessing the wallet. Keep savedUser & hardware biometric token so
+    // one-tap Face ID / Fingerprint unlock works immediately.
+    if (isLiveApi) {
+      await _api.tokenStorage.clearSessionTokens();
+      await prefs.setBool(_kLoggedIn, false);
+      state = AuthState(
+        initialized: true,
+        isAuthenticated: false,
+        biometricEnabled: biometricEnabled,
+        biometricForTransactions: biometricForTransactions,
+        twoFactorEnabled: twoFactorEnabled,
+        biometricAvailability: availability,
+        transactionPin: hasCustomPin ? storedPin : AuthState.defaultPreviewPin,
+        hasCustomPin: hasCustomPin,
+        sessionLocked: savedUser != null,
+        user: null,
+        savedUser: savedUser,
+      );
+      return;
     }
 
     state = AuthState(
@@ -388,13 +348,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
         twoFactorEnabled: false,
       );
 
+      _sessionStepUpPassword = password;
+      final hasPin = userJson['hasCustomPin'] == true;
       state = state.copyWith(
         initialized: true,
         isAuthenticated: true,
         biometricEnabled: grantedBiometric,
         biometricForTransactions: false,
         twoFactorEnabled: false,
-        hasCustomPin: userJson['hasCustomPin'] == true,
+        hasCustomPin: hasPin,
+        needsFirstLoginSecuritySetup: true,
         biometricAvailability: availability,
         user: liveUser,
         savedUser: liveUser,
@@ -416,10 +379,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       biometricEnabled: grantedBiometric,
     );
 
+    _sessionStepUpPassword = password;
     state = state.copyWith(
       initialized: true,
       isAuthenticated: true,
       biometricEnabled: grantedBiometric,
+      needsFirstLoginSecuritySetup: true,
       biometricAvailability: availability,
       user: user,
       savedUser: user,
@@ -465,6 +430,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         twoFactorEnabled: twoFa,
       );
 
+      _sessionStepUpPassword = password;
+      final setupDone =
+          prefs.getBool(_firstLoginSetupKey(liveUser.email)) ?? false;
+      final storedBioToken = await _api.tokenStorage.getBiometricToken();
+      final needsBiometricOnDevice =
+          !bioLogin || storedBioToken == null || storedBioToken.isEmpty;
+      final shouldPromptSetup =
+          !hasPin || (!setupDone && needsBiometricOnDevice);
+
       state = state.copyWith(
         initialized: true,
         isAuthenticated: true,
@@ -472,6 +446,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         biometricForTransactions: bioTx,
         twoFactorEnabled: twoFa,
         hasCustomPin: hasPin,
+        sessionLocked: false,
+        needsFirstLoginSecuritySetup: shouldPromptSetup,
         user: liveUser,
         savedUser: liveUser,
       );
@@ -500,9 +476,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     await _persistUserPrefs(prefs, user, loggedIn: true);
 
+    _sessionStepUpPassword = password;
+    final setupDone = prefs.getBool(_firstLoginSetupKey(user.email)) ?? false;
+    final shouldPromptSetup = !setupDone && !state.biometricEnabled;
+
     state = state.copyWith(
       initialized: true,
       isAuthenticated: true,
+      sessionLocked: false,
+      needsFirstLoginSecuritySetup: shouldPromptSetup,
       user: user,
       savedUser: user,
     );
@@ -566,6 +548,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
         state = state.copyWith(
           isAuthenticated: true,
+          sessionLocked: false,
           hasCustomPin: userJson['hasCustomPin'] == true,
           biometricEnabled: userJson['biometricLoginEnabled'] == true,
           biometricForTransactions:
@@ -581,7 +564,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     await prefs.setBool(_kLoggedIn, true);
-    state = state.copyWith(isAuthenticated: true, user: state.savedUser);
+    state = state.copyWith(
+      isAuthenticated: true,
+      sessionLocked: false,
+      user: state.savedUser,
+    );
     return const BiometricAuthResult(success: true);
   }
 
@@ -807,7 +794,118 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Completes the first-login security popup dialog:
+  /// 1. Sets the user's 4-digit Transaction PIN if not yet configured.
+  /// 2. Optionally enables Fingerprint / Face ID for BOTH app unlock and
+  ///    transaction approval after confirming via the native OS prompt.
+  Future<BiometricAuthResult> completeFirstLoginSecuritySetup({
+    required String pin,
+    required bool enableBiometrics,
+  }) async {
+    final cleanedPin = pin.trim();
+    final stepUpPassword = _sessionStepUpPassword;
+    var availability = state.biometricAvailability;
+    var bioEnabled = state.biometricEnabled;
+    var bioTxEnabled = state.biometricForTransactions;
+
+    // 1. Set custom Transaction PIN if not yet created
+    if (!state.hasCustomPin) {
+      await updateTransactionPin(cleanedPin, currentPassword: stepUpPassword);
+    }
+
+    // 2. Enable Fingerprint / Face ID for both login and transactions
+    if (enableBiometrics) {
+      final bioResult = await _biometricService.authenticate(
+        reason:
+            'Confirm ${availability.primaryLabel} to enable quick sign-in and transaction approval for Dynovas Data',
+      );
+      if (!bioResult.success) {
+        return bioResult;
+      }
+      availability = await _biometricService.checkAvailability();
+
+      if (isLiveApi) {
+        final res = await _api.post(
+          '/auth/biometric/enable',
+          body: {
+            'transactionPin': cleanedPin,
+            if (stepUpPassword != null && stepUpPassword.isNotEmpty)
+              'currentPassword': stepUpPassword,
+            'biometricLoginEnabled': true,
+            'biometricForTransactions': true,
+          },
+        );
+        final bioToken = (res['data'] as Map<String, dynamic>)['biometricToken']
+            ?.toString();
+        if (bioToken != null && bioToken.isNotEmpty) {
+          await _api.tokenStorage.saveBiometricToken(bioToken);
+        }
+      }
+      bioEnabled = true;
+      bioTxEnabled = true;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBiometricEnabled, bioEnabled);
+    await prefs.setBool(_kBiometricTx, bioTxEnabled);
+    final email = state.user?.email ?? state.savedUser?.email;
+    if (email != null && email.isNotEmpty) {
+      await prefs.setBool(_firstLoginSetupKey(email), true);
+    }
+
+    _sessionStepUpPassword = null;
+    state = state.copyWith(
+      biometricEnabled: bioEnabled,
+      biometricForTransactions: bioTxEnabled,
+      biometricAvailability: availability,
+      needsFirstLoginSecuritySetup: false,
+    );
+
+    return BiometricAuthResult(
+      success: true,
+      message: enableBiometrics
+          ? 'Transaction PIN & ${availability.primaryLabel} enabled.'
+          : 'Transaction PIN saved successfully.',
+    );
+  }
+
+  Future<void> dismissFirstLoginSecuritySetup() async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = state.user?.email ?? state.savedUser?.email;
+    if (email != null && email.isNotEmpty) {
+      await prefs.setBool(_firstLoginSetupKey(email), true);
+    }
+    _sessionStepUpPassword = null;
+    state = state.copyWith(needsFirstLoginSecuritySetup: false);
+  }
+
+  /// Locks the active wallet session when the app is minimized/backgrounded.
+  /// Clears session JWT tokens while keeping `savedUser` and the hardware
+  /// biometric device token intact so Fingerprint / Face ID or Password unlock
+  /// works immediately when the user returns.
+  Future<void> lockSession() async {
+    if (!state.isAuthenticated) return;
+    if (_biometricService.shouldSuppressLifecycleLock) return;
+
+    _sessionStepUpPassword = null;
+    final currentUser = state.user ?? state.savedUser;
+    state = state.copyWith(
+      isAuthenticated: false,
+      sessionLocked: true,
+      needsFirstLoginSecuritySetup: false,
+      clearUser: true,
+      savedUser: currentUser,
+    );
+
+    if (isLiveApi) {
+      await _api.tokenStorage.clearSessionTokens();
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kLoggedIn, false);
+  }
+
   Future<void> signOut() async {
+    _sessionStepUpPassword = null;
     if (isLiveApi) {
       try {
         await _api.post('/auth/logout', body: {'revokeBiometric': false});
@@ -816,7 +914,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, false);
-    state = state.copyWith(isAuthenticated: false, clearUser: true);
+    state = state.copyWith(
+      isAuthenticated: false,
+      sessionLocked: false,
+      clearUser: true,
+    );
   }
 
   Future<void> deleteAccount({String? currentPassword}) async {
@@ -839,6 +941,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_kPhone);
     state = state.copyWith(
       isAuthenticated: false,
+      sessionLocked: false,
       biometricEnabled: false,
       biometricForTransactions: false,
       twoFactorEnabled: false,
