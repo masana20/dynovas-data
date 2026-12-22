@@ -220,12 +220,10 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
                   isConfirmation: true,
-                  title:
-                      'Preview Payment Recorded (${_lastConfirmation!.reference})',
+                  title: 'Payment Successful (${_lastConfirmation!.reference})',
                   message:
-                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}) '
-                      '${_lastPreviewToken != null ? '• Sample Token: $_lastPreviewToken. ' : ''}'
-                      '${ApiConfig.demoBannerMessage}',
+                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)})'
+                      '${_lastPreviewToken != null ? ' • Token: $_lastPreviewToken' : ''}.',
                 ),
                 SizedBox(height: context.rs(16)),
               ] else ...[
@@ -310,6 +308,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
               ),
               SizedBox(height: context.rs(10)),
               TextFormField(
+                key: const Key('electricity_meter_field'),
                 controller: _meterController,
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -332,19 +331,6 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                   prefixIcon: const Icon(
                     Icons.electric_meter_rounded,
                     color: AppColors.richMahogany,
-                  ),
-                  suffixIcon: TextButton(
-                    onPressed: () {
-                      _meterController.text = _selectedDisco.sampleMeterNumber;
-                      _verifyMeter();
-                    },
-                    child: Text(
-                      'Sample',
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: AppColors.richMahogany,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
                   ),
                 ),
               ),
@@ -385,7 +371,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Meter Verified (Preview)',
+                              'Meter Verified',
                               style: AppTextStyles.labelMedium(
                                 context,
                                 color: AppColors.success,
@@ -486,7 +472,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                     return 'Minimum electricity payment is ₦500';
                   }
                   if (amount > 250000) {
-                    return 'Maximum preview payment is ₦250,000';
+                    return 'Maximum electricity payment is ₦250,000';
                   }
                   return null;
                 },
@@ -509,6 +495,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
               ),
               SizedBox(height: context.rs(10)),
               TextFormField(
+                key: const Key('electricity_phone_field'),
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [
@@ -523,19 +510,6 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                   prefixIcon: const Icon(
                     Icons.phone_rounded,
                     color: AppColors.richMahogany,
-                  ),
-                  suffixIcon: TextButton(
-                    key: const Key('electricity_phone_sample'),
-                    onPressed: () {
-                      _phoneController.text = '08031234567';
-                    },
-                    child: Text(
-                      'Sample',
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: AppColors.richMahogany,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
                   ),
                 ),
               ),
@@ -561,7 +535,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                              'Wallet Balance: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.labelMedium(context),
@@ -589,8 +563,8 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
                 icon: const Icon(Icons.bolt_rounded, size: 20),
                 label: Text(
                   currentAmount > 0
-                      ? 'Test Electricity Payment (${DynovasFormatters.ngn(currentAmount)})'
-                      : 'Test Electricity Payment',
+                      ? 'Pay Electricity (${DynovasFormatters.ngn(currentAmount)})'
+                      : 'Pay Electricity',
                 ),
               ),
             ],

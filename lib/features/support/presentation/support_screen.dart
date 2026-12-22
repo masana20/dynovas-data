@@ -58,7 +58,7 @@ class SupportScreen extends ConsumerWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Support message recorded (Preview). Live chat activates once backend connects.',
+                            'Message received. Our support team will respond shortly.',
                           ),
                         ),
                       );

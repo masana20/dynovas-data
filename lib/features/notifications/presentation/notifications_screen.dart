@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -7,22 +6,6 @@ import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/app_notification.dart';
 import '../providers/notifications_provider.dart';
-
-class _TestPushPreset {
-  const _TestPushPreset({
-    required this.label,
-    required this.title,
-    required this.body,
-    required this.category,
-    required this.target,
-  });
-
-  final String label;
-  final String title;
-  final String body;
-  final NotificationCategory category;
-  final NotificationRouteTarget target;
-}
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -34,156 +17,6 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   bool _unreadOnly = false;
-
-  static const List<_TestPushPreset> _presets = [
-    _TestPushPreset(
-      label: 'Buy Data Promo → /buy-data',
-      title: 'Flash Data Deal Available',
-      body: 'MTN 1 GB SME Data is live at ₦295. Tap to open Buy Data.',
-      category: NotificationCategory.data,
-      target: NotificationRouteTarget(route: '/buy-data'),
-    ),
-    _TestPushPreset(
-      label: 'Transaction Receipt → /transactions',
-      title: 'Transaction Receipt Ready',
-      body: 'MTN 2 GB SME Data (₦580) succeeded. Tap to inspect receipt.',
-      category: NotificationCategory.data,
-      target: NotificationRouteTarget(
-        route: '/transactions',
-        transactionId: 'tx_001',
-      ),
-    ),
-    _TestPushPreset(
-      label: 'DStv Cable Reminder → /cable-tv?provider=DStv',
-      title: 'Renew Your DStv Subscription',
-      body:
-          'Avoid interruptions — renew DStv in seconds. Tap to open Cable TV.',
-      category: NotificationCategory.cable,
-      target: NotificationRouteTarget(
-        route: '/cable-tv',
-        queryParams: {'provider': 'DStv'},
-      ),
-    ),
-    _TestPushPreset(
-      label: 'NEPA Token Alert → /electricity',
-      title: 'Instant NEPA Electricity Tokens',
-      body: 'Prepaid & Postpaid bills across all 11 DisCos. Tap to pay now.',
-      category: NotificationCategory.electricity,
-      target: NotificationRouteTarget(route: '/electricity'),
-    ),
-    _TestPushPreset(
-      label: 'Wallet Funding → /fund-wallet',
-      title: 'Fund Wallet Instantly',
-      body:
-          'Use your dedicated Moniepoint or Wema account. Tap to view details.',
-      category: NotificationCategory.wallet,
-      target: NotificationRouteTarget(route: '/fund-wallet'),
-    ),
-    _TestPushPreset(
-      label: 'Exam PINs → /exam-pin',
-      title: 'WAEC & JAMB PINs In Stock',
-      body: 'Buy WAEC, NECO, NABTEB & JAMB e-PINs instantly.',
-      category: NotificationCategory.exam,
-      target: NotificationRouteTarget(route: '/exam-pin'),
-    ),
-    _TestPushPreset(
-      label: 'Referral Bonus → /settings/referral',
-      title: 'Refer a Friend & Earn',
-      body: 'Share your Dynovas referral code to earn rewards.',
-      category: NotificationCategory.promo,
-      target: NotificationRouteTarget(route: '/settings/referral'),
-    ),
-  ];
-
-  void _showTestPushSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.pureWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.72,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Send Test Push Notification',
-                    style: AppTextStyles.headlineSmall(context),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Triggers a native OS push banner with a deep-link route — tap it to jump straight to that screen.',
-                    style: AppTextStyles.bodySmall(context),
-                  ),
-                  const SizedBox(height: 14),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: _presets.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(color: AppColors.hairlineBorder),
-                      itemBuilder: (ctx, idx) {
-                        final p = _presets[idx];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: _CategoryCircle(category: p.category),
-                          title: Text(
-                            p.title,
-                            style: AppTextStyles.titleSmall(context),
-                          ),
-                          subtitle: Text(
-                            p.label,
-                            style: AppTextStyles.labelSmall(context),
-                          ),
-                          trailing: const Icon(
-                            Icons.send_rounded,
-                            size: 18,
-                            color: AppColors.ctaCopper,
-                          ),
-                          onTap: () async {
-                            Navigator.of(sheetCtx).pop();
-                            await ref
-                                .read(notificationsProvider.notifier)
-                                .sendPushAndRecord(
-                                  title: p.title,
-                                  body: p.body,
-                                  category: p.category,
-                                  target: p.target,
-                                  triggerRemoteBackendTest: true,
-                                );
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Push sent → routes to ${p.target.destinationLabel}',
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -197,15 +30,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
-          IconButton(
-            key: const Key('test_push_btn'),
-            tooltip: 'Test Push Route',
-            onPressed: _showTestPushSheet,
-            icon: const Icon(
-              Icons.notification_add_outlined,
-              color: AppColors.ctaCopper,
-            ),
-          ),
           if (state.unreadCount > 0)
             TextButton(
               onPressed: () =>
@@ -223,7 +47,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Clean Filter Bar (All / Unread / FCM Token)
+            // Clean Filter Bar (All / Unread)
             Padding(
               padding: EdgeInsets.fromLTRB(
                 context.rs(16),
@@ -248,49 +72,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       active: _unreadOnly,
                       onTap: () => setState(() => _unreadOnly = true),
                     ),
-                    if (state.fcmToken != null && state.fcmToken!.isNotEmpty)
-                      InkWell(
-                        key: const Key('copy_fcm_token_btn'),
-                        borderRadius: BorderRadius.circular(99),
-                        onTap: () {
-                          Clipboard.setData(
-                            ClipboardData(text: state.fcmToken!),
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Device FCM token copied.'),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.softCopperTint,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.cloud_done_outlined,
-                                size: 13,
-                                color: AppColors.ctaCopper,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'FCM Token',
-                                style: AppTextStyles.labelSmall(
-                                  context,
-                                  color: AppColors.ctaCopper,
-                                ).copyWith(fontWeight: FontWeight.w500),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),

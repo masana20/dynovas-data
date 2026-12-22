@@ -147,8 +147,8 @@ class _BankSettingsScreenState extends ConsumerState<BankSettingsScreen> {
               style: AppTextStyles.bodySmall(context),
             ),
             SizedBox(height: context.rs(12)),
-            ...virtualAccounts.map((va) {
-              return Container(
+            if (virtualAccounts.isEmpty)
+              Container(
                 margin: EdgeInsets.only(bottom: context.rs(10)),
                 padding: EdgeInsets.all(context.rs(14)),
                 decoration: BoxDecoration(
@@ -158,55 +158,82 @@ class _BankSettingsScreenState extends ConsumerState<BankSettingsScreen> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            va.bankName,
-                            style: AppTextStyles.titleSmall(context),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            va.accountNumber,
-                            style: AppTextStyles.price(
-                              context,
-                              baseSize: 15,
-                              color: AppColors.ctaCopper,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            va.accountName,
-                            style: AppTextStyles.labelSmall(context),
-                          ),
-                        ],
-                      ),
+                    const Icon(
+                      Icons.account_balance_outlined,
+                      color: AppColors.richMahogany,
+                      size: 22,
                     ),
-                    IconButton(
-                      tooltip: 'Copy account number',
-                      onPressed: () {
-                        Clipboard.setData(
-                          ClipboardData(text: va.accountNumber),
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Copied ${va.bankName} (${va.accountNumber}).',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.copy_rounded,
-                        size: 19,
-                        color: AppColors.ctaCopper,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'No dedicated virtual accounts assigned yet. Your personal funding accounts will appear here once bank settlement is enabled.',
+                        style: AppTextStyles.bodySmall(context),
                       ),
                     ),
                   ],
                 ),
-              );
-            }),
+              )
+            else
+              ...virtualAccounts.map((va) {
+                return Container(
+                  margin: EdgeInsets.only(bottom: context.rs(10)),
+                  padding: EdgeInsets.all(context.rs(14)),
+                  decoration: BoxDecoration(
+                    color: AppColors.warmCream,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.warmBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              va.bankName,
+                              style: AppTextStyles.titleSmall(context),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              va.accountNumber,
+                              style: AppTextStyles.price(
+                                context,
+                                baseSize: 15,
+                                color: AppColors.ctaCopper,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              va.accountName,
+                              style: AppTextStyles.labelSmall(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Copy account number',
+                        onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(text: va.accountNumber),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Copied ${va.bankName} (${va.accountNumber}).',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.copy_rounded,
+                          size: 19,
+                          color: AppColors.ctaCopper,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
 
             SizedBox(height: context.rs(20)),
             Text(

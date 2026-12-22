@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dynovas_data/app.dart';
 import 'package:dynovas_data/core/data/mock_data.dart';
 import 'package:dynovas_data/core/network/api_client.dart';
-import 'package:dynovas_data/core/network/api_config.dart';
 import 'package:dynovas_data/core/network/token_storage.dart';
 import 'package:dynovas_data/core/utils/app_text_styles.dart';
 import 'package:dynovas_data/features/auth/providers/auth_provider.dart';
@@ -220,18 +219,18 @@ void main() {
       expect(find.text('Select MTN Data Type'), findsNothing);
       expect(find.text('Corporate Gifting'), findsWidgets);
 
-      // Fill sample number & submit
-      final sampleBtn = find.text('Sample');
+      // Enter recipient number & submit
+      final phoneField = find.byKey(const Key('buy_data_phone_field'));
       await tester.scrollUntilVisible(
-        sampleBtn,
+        phoneField,
         -250,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(sampleBtn);
+      await tester.enterText(phoneField, '08031234567');
       await tester.pumpAndSettle();
 
-      final submitBtn = find.textContaining('Test Data Purchase');
+      final submitBtn = find.textContaining('Buy Data (');
       await tester.scrollUntilVisible(
         submitBtn,
         300,
@@ -248,8 +247,9 @@ void main() {
       await _enterPin(tester, '1234');
 
       // Auto-scrolled to top — confirmation banner appears cleanly
-      expect(find.textContaining('Preview Order Recorded'), findsOneWidget);
-      expect(find.textContaining(ApiConfig.demoBannerMessage), findsWidgets);
+      expect(find.textContaining('Order Completed'), findsOneWidget);
+      expect(find.text('Sample'), findsNothing);
+      expect(find.textContaining('Demo Wallet'), findsNothing);
     },
   );
 
@@ -340,26 +340,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Postpaid Meter'), findsOneWidget);
 
-      // Fill sample meter (auto-verifies)
-      final sampleMeterBtn = find.text('Sample').first;
-      await tester.ensureVisible(sampleMeterBtn);
+      // Enter meter number & verify
+      final meterField = find.byKey(const Key('electricity_meter_field'));
+      await tester.ensureVisible(meterField);
       await tester.pumpAndSettle();
-      await tester.tap(sampleMeterBtn);
+      await tester.enterText(meterField, '04192837465');
       await tester.pumpAndSettle();
-      expect(find.text('Meter Verified (Preview)'), findsOneWidget);
+      await tester.tap(find.text('Verify IKEDC Meter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Meter Verified'), findsOneWidget);
 
       // Fill customer phone & submit
-      final phoneSampleBtn = find.byKey(const Key('electricity_phone_sample'));
+      final phoneField = find.byKey(const Key('electricity_phone_field'));
       await tester.scrollUntilVisible(
-        phoneSampleBtn,
+        phoneField,
         250,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(phoneSampleBtn);
+      await tester.enterText(phoneField, '08031234567');
       await tester.pumpAndSettle();
 
-      final submitBtn = find.textContaining('Test Electricity Payment');
+      final submitBtn = find.textContaining('Pay Electricity (₦');
       await tester.scrollUntilVisible(
         submitBtn,
         250,
@@ -372,7 +374,7 @@ void main() {
       expect(find.text('Enter Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      expect(find.textContaining('Preview Payment Recorded'), findsOneWidget);
+      expect(find.textContaining('Payment Successful'), findsOneWidget);
     },
   );
 
@@ -423,22 +425,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('jamb_profile_code_field')), findsOneWidget);
 
-      // Fill sample JAMB profile code (auto-verifies) + phone + submit
-      await tester.tap(find.byKey(const Key('jamb_profile_sample')));
+      // Enter JAMB profile code & verify + phone + submit
+      await tester.enterText(
+        find.byKey(const Key('jamb_profile_code_field')),
+        '4928173645',
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Profile Verified (Preview)'), findsOneWidget);
+      await tester.tap(find.text('Verify Profile Code'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile Verified'), findsOneWidget);
 
-      final phoneSample = find.byKey(const Key('jamb_phone_sample'));
+      final phoneField = find.byKey(const Key('jamb_phone_field'));
       await tester.scrollUntilVisible(
-        phoneSample,
+        phoneField,
         250,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(phoneSample);
+      await tester.enterText(phoneField, '08031234567');
       await tester.pumpAndSettle();
 
-      final submitBtn = find.textContaining('Test Exam PIN Purchase');
+      final submitBtn = find.textContaining('Buy Exam PIN (');
       await tester.scrollUntilVisible(
         submitBtn,
         250,
@@ -451,7 +458,7 @@ void main() {
       expect(find.text('Enter Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      expect(find.textContaining('Preview PIN Generated'), findsOneWidget);
+      expect(find.textContaining('Exam PIN Generated'), findsOneWidget);
       expect(find.textContaining('PIN #1:'), findsOneWidget);
     },
   );
@@ -519,7 +526,7 @@ void main() {
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Preview Deposit Recorded'), findsOneWidget);
+      expect(find.textContaining('Wallet Funded'), findsOneWidget);
       expect(find.text('₦17,500'), findsOneWidget);
     },
   );
@@ -708,10 +715,13 @@ void main() {
 
       await tester.tap(find.text('Buy Data'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sample'));
+      await tester.enterText(
+        find.byKey(const Key('buy_data_phone_field')),
+        '08031234567',
+      );
       await tester.pumpAndSettle();
 
-      final submitBtn = find.textContaining('Test Data Purchase');
+      final submitBtn = find.textContaining('Buy Data (');
       await tester.scrollUntilVisible(
         submitBtn,
         250,
@@ -724,7 +734,7 @@ void main() {
       // Biometric prompted directly & PIN keypad was skipped
       expect(fakeBiometrics.authCalls, equals(2));
       expect(find.text('Enter Transaction PIN'), findsNothing);
-      expect(find.textContaining('Preview Order Recorded'), findsOneWidget);
+      expect(find.textContaining('Order Completed'), findsOneWidget);
     },
   );
 

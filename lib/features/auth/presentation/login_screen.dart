@@ -154,12 +154,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Password reset preview recorded. Live reset emails activate when backend is connected.',
+                            'If an account matches this email or phone, password reset instructions will be sent.',
                           ),
                         ),
                       );
                     },
-                    child: const Text('Send Reset Link (Preview)'),
+                    child: const Text('Send Reset Link'),
                   ),
                 ],
               ),

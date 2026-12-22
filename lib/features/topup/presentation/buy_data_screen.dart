@@ -177,12 +177,10 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
                   isConfirmation: true,
-                  title:
-                      'Preview Order Recorded (${_lastConfirmation!.reference})',
+                  title: 'Order Completed (${_lastConfirmation!.reference})',
                   message:
-                      '${_lastConfirmation!.title} to ${_lastConfirmation!.recipient} '
-                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}). '
-                      '${ApiConfig.demoBannerMessage}',
+                      '${_lastConfirmation!.title} sent to ${_lastConfirmation!.recipient} '
+                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
                 ),
                 SizedBox(height: context.rs(16)),
               ] else ...[
@@ -217,6 +215,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
               ),
               SizedBox(height: context.rs(10)),
               TextFormField(
+                key: const Key('buy_data_phone_field'),
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [
@@ -231,18 +230,6 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                   prefixIcon: const Icon(
                     Icons.phone_rounded,
                     color: AppColors.richMahogany,
-                  ),
-                  suffixIcon: TextButton(
-                    onPressed: () {
-                      _phoneController.text = '08031234567';
-                    },
-                    child: Text(
-                      'Sample',
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: AppColors.richMahogany,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
                   ),
                 ),
               ),
@@ -457,7 +444,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                                'Wallet Balance: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.labelMedium(context),
@@ -486,7 +473,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                 label: Text(
                   selectedPlan == null
                       ? 'Continue'
-                      : 'Test Data Purchase (${DynovasFormatters.ngn(selectedPlan.priceNgn)})',
+                      : 'Buy Data (${DynovasFormatters.ngn(selectedPlan.priceNgn)})',
                 ),
               ),
             ],

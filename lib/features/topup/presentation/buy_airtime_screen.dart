@@ -130,12 +130,10 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
                   isConfirmation: true,
-                  title:
-                      'Preview Order Recorded (${_lastConfirmation!.reference})',
+                  title: 'Order Completed (${_lastConfirmation!.reference})',
                   message:
-                      '${_lastConfirmation!.title} to ${_lastConfirmation!.recipient} '
-                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}). '
-                      '${ApiConfig.demoBannerMessage}',
+                      '${_lastConfirmation!.title} sent to ${_lastConfirmation!.recipient} '
+                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
                 ),
                 SizedBox(height: context.rs(16)),
               ] else ...[
@@ -177,20 +175,6 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                   prefixIcon: const Icon(
                     Icons.phone_android_rounded,
                     color: AppColors.richMahogany,
-                  ),
-                  suffixIcon: TextButton(
-                    onPressed: () {
-                      _phoneController.text = _sampleNumberFor(
-                        _selectedNetwork,
-                      );
-                    },
-                    child: Text(
-                      'Sample',
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: AppColors.richMahogany,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
                   ),
                 ),
               ),
@@ -264,7 +248,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                     return 'Enter an amount of at least ₦50';
                   }
                   if (parsed > 50000) {
-                    return 'Maximum preview top-up is ₦50,000';
+                    return 'Maximum airtime top-up is ₦50,000';
                   }
                   return null;
                 },
@@ -300,7 +284,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                              'Wallet Balance: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.labelMedium(context),
@@ -328,8 +312,8 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
                 icon: const Icon(Icons.send_rounded, size: 19),
                 label: Text(
                   currentAmount > 0
-                      ? 'Test Airtime Top-Up (${DynovasFormatters.ngn(currentAmount)})'
-                      : 'Test Airtime Top-Up',
+                      ? 'Buy Airtime (${DynovasFormatters.ngn(currentAmount)})'
+                      : 'Buy Airtime',
                 ),
               ),
             ],

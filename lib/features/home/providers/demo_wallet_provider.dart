@@ -23,8 +23,7 @@ class DemoWalletState {
   final List<VirtualBankAccount> virtualAccounts;
   final bool loading;
 
-  List<VirtualBankAccount> get effectiveVirtualAccounts =>
-      virtualAccounts.isNotEmpty ? virtualAccounts : MockData.virtualAccounts;
+  List<VirtualBankAccount> get effectiveVirtualAccounts => virtualAccounts;
 
   DemoWalletState copyWith({
     int? balanceNgn,
@@ -75,6 +74,9 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
           balanceHidden: false,
           transactions: _api.useMockMode
               ? MockData.initialTransactions()
+              : const [],
+          virtualAccounts: _api.useMockMode
+              ? MockData.virtualAccounts
               : const [],
         ),
       );

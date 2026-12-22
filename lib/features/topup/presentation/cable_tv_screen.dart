@@ -199,11 +199,10 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
                   isConfirmation: true,
-                  title:
-                      'Preview Payment Recorded (${_lastConfirmation!.reference})',
+                  title: 'Payment Successful (${_lastConfirmation!.reference})',
                   message:
                       '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}) '
-                      'for ${_lastConfirmation!.recipient}. ${ApiConfig.demoBannerMessage}',
+                      'for ${_lastConfirmation!.recipient}.',
                 ),
                 SizedBox(height: context.rs(16)),
               ] else ...[
@@ -266,25 +265,6 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                     Icons.credit_card_rounded,
                     color: AppColors.richMahogany,
                   ),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: () {
-                          _cardController.text =
-                              _selectedProvider.sampleCardNumber;
-                          _verifySmartcard();
-                        },
-                        child: Text(
-                          'Sample',
-                          style: AppTextStyles.labelMedium(
-                            context,
-                            color: AppColors.richMahogany,
-                          ).copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
               SizedBox(height: context.rs(10)),
@@ -326,7 +306,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Customer Verified (Preview)',
+                              'Customer Verified',
                               style: AppTextStyles.labelMedium(
                                 context,
                                 color: AppColors.success,
@@ -488,18 +468,6 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                     Icons.phone_rounded,
                     color: AppColors.richMahogany,
                   ),
-                  suffixIcon: TextButton(
-                    onPressed: () {
-                      _phoneController.text = '08031234567';
-                    },
-                    child: Text(
-                      'Sample',
-                      style: AppTextStyles.labelMedium(
-                        context,
-                        color: AppColors.richMahogany,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
                 ),
               ),
               SizedBox(height: context.rs(20)),
@@ -528,7 +496,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                                'Wallet Balance: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTextStyles.labelMedium(context),
@@ -557,7 +525,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
                 label: Text(
                   selectedPlan == null
                       ? 'Continue'
-                      : 'Test Cable Payment (${DynovasFormatters.ngn(selectedPlan.priceNgn)})',
+                      : 'Pay Cable TV (${DynovasFormatters.ngn(selectedPlan.priceNgn)})',
                 ),
               ),
             ],

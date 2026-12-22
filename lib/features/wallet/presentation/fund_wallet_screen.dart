@@ -178,10 +178,12 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
     final virtualAccounts = wallet.effectiveVirtualAccounts;
-    final selectedBank = virtualAccounts.firstWhere(
-      (b) => b.id == _selectedBankId,
-      orElse: () => virtualAccounts.first,
-    );
+    final VirtualBankAccount? selectedBank = virtualAccounts.isEmpty
+        ? null
+        : virtualAccounts.firstWhere(
+            (b) => b.id == _selectedBankId,
+            orElse: () => virtualAccounts.first,
+          );
     final recentFunding = wallet.transactions
         .where((tx) => tx.category == TransactionCategory.funding)
         .take(4)
@@ -303,10 +305,9 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
             if (_lastFunding != null) ...[
               DemoModeBanner(
                 isConfirmation: true,
-                title: 'Preview Deposit Recorded (${_lastFunding!.reference})',
+                title: 'Wallet Funded (${_lastFunding!.reference})',
                 message:
-                    '+${DynovasFormatters.ngn(_lastFunding!.amountNgn)} via ${_lastFunding!.provider}. '
-                    '${ApiConfig.demoBannerMessage}',
+                    '+${DynovasFormatters.ngn(_lastFunding!.amountNgn)} credited via ${_lastFunding!.provider}.',
               ),
               SizedBox(height: context.rs(14)),
             ] else ...[
@@ -355,156 +356,164 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
             SizedBox(height: context.rs(18)),
 
             if (_activeTab == _FundingTab.bankTransfer) ...[
-              Text(
-                '1. Select Dedicated Virtual Bank',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              SizedBox(height: context.rs(10)),
-              BottomSheetPickerField<VirtualBankAccount>(
-                key: const Key('virtual_bank_picker'),
-                value: selectedBank,
-                sheetTitle: 'Select Virtual Bank',
-                sheetSubtitle:
-                    'Transfer to any of your dedicated accounts for instant wallet credit.',
-                options: virtualAccounts
-                    .map(
-                      (bank) => BottomSheetOption<VirtualBankAccount>(
-                        value: bank,
-                        title: bank.bankName,
-                        subtitle: bank.feeNote,
-                        badge: bank.badge,
-                        leading: _buildBankLeading(bank),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (bank) => setState(() => _selectedBankId = bank.id),
-              ),
-              SizedBox(height: context.rs(16)),
-
-              // Dedicated Account Card
-              Card(
-                child: Padding(
-                  padding: EdgeInsets.all(context.rs(16)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _buildBankLeading(selectedBank),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  selectedBank.bankName,
-                                  style: AppTextStyles.titleMedium(context),
-                                ),
-                                Text(
-                                  'Dedicated Virtual Account',
-                                  style: AppTextStyles.labelSmall(context),
-                                ),
-                              ],
-                            ),
+              if (selectedBank == null)
+                Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(context.rs(18)),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: AppColors.warmCream,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.warmBorder),
                           ),
-                        ],
-                      ),
-                      SizedBox(height: context.rs(16)),
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.rs(14),
-                          vertical: context.rs(14),
+                          child: const Icon(
+                            Icons.account_balance_rounded,
+                            color: AppColors.richMahogany,
+                            size: 24,
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.warmCream,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.warmBorder),
+                        SizedBox(height: context.rs(12)),
+                        Text(
+                          'Dedicated Virtual Accounts Not Active Yet',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.titleMedium(context),
                         ),
-                        child: Row(
+                        SizedBox(height: context.rs(6)),
+                        Text(
+                          'Your personal auto-credit bank account numbers will appear here automatically once live bank settlement (Monnify / Paystack) is enabled.',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodySmall(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                Text(
+                  '1. Select Dedicated Virtual Bank',
+                  style: AppTextStyles.titleSmall(context),
+                ),
+                SizedBox(height: context.rs(10)),
+                BottomSheetPickerField<VirtualBankAccount>(
+                  key: const Key('virtual_bank_picker'),
+                  value: selectedBank,
+                  sheetTitle: 'Select Virtual Bank',
+                  sheetSubtitle:
+                      'Transfer to any of your dedicated accounts for instant wallet credit.',
+                  options: virtualAccounts
+                      .map(
+                        (bank) => BottomSheetOption<VirtualBankAccount>(
+                          value: bank,
+                          title: bank.bankName,
+                          subtitle: bank.feeNote,
+                          badge: bank.badge,
+                          leading: _buildBankLeading(bank),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (bank) =>
+                      setState(() => _selectedBankId = bank.id),
+                ),
+                SizedBox(height: context.rs(16)),
+
+                // Dedicated Account Card
+                Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(context.rs(16)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
+                            _buildBankLeading(selectedBank),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Account Number',
-                                    style: AppTextStyles.labelSmall(context),
+                                    selectedBank.bankName,
+                                    style: AppTextStyles.titleMedium(context),
                                   ),
-                                  const SizedBox(height: 4),
                                   Text(
-                                    _formatAccountNumber(
-                                      selectedBank.accountNumber,
-                                    ),
-                                    style: AppTextStyles.headlineMedium(
-                                      context,
-                                      color: AppColors.richMahogany,
-                                    ).copyWith(letterSpacing: 1.0),
+                                    'Dedicated Virtual Account',
+                                    style: AppTextStyles.labelSmall(context),
                                   ),
                                 ],
                               ),
                             ),
-                            FilledButton.icon(
-                              key: const Key('copy_virtual_account_btn'),
-                              onPressed: () => _copyAccountNumber(selectedBank),
-                              style: FilledButton.styleFrom(
-                                minimumSize: Size(0, context.rs(40)),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.rs(12),
-                                ),
-                              ),
-                              icon: const Icon(Icons.copy_rounded, size: 16),
-                              label: const Text('Copy'),
-                            ),
                           ],
                         ),
-                      ),
-                      SizedBox(height: context.rs(12)),
-                      _InfoKeyValueRow(
-                        label: 'Account Name',
-                        value: selectedBank.accountName,
-                      ),
-                      const Divider(height: 16, color: AppColors.warmBorder),
-                      _InfoKeyValueRow(
-                        label: 'Transfer Fee',
-                        value: selectedBank.feeNote,
-                      ),
-                    ],
+                        SizedBox(height: context.rs(16)),
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.rs(14),
+                            vertical: context.rs(14),
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.warmCream,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: AppColors.warmBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Account Number',
+                                      style: AppTextStyles.labelSmall(context),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _formatAccountNumber(
+                                        selectedBank.accountNumber,
+                                      ),
+                                      style: AppTextStyles.headlineMedium(
+                                        context,
+                                        color: AppColors.richMahogany,
+                                      ).copyWith(letterSpacing: 1.0),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              FilledButton.icon(
+                                key: const Key('copy_virtual_account_btn'),
+                                onPressed: () =>
+                                    _copyAccountNumber(selectedBank),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: Size(0, context.rs(40)),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: context.rs(12),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.copy_rounded, size: 16),
+                                label: const Text('Copy'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: context.rs(12)),
+                        _InfoKeyValueRow(
+                          label: 'Account Name',
+                          value: selectedBank.accountName,
+                        ),
+                        const Divider(height: 16, color: AppColors.warmBorder),
+                        _InfoKeyValueRow(
+                          label: 'Transfer Fee',
+                          value: selectedBank.feeNote,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: context.rs(16)),
-
-              // Simulate Instant Bank Transfer (Sandbox / Preview)
-              Text(
-                'Simulate Bank Transfer (Sandbox Preview)',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              SizedBox(height: context.rs(8)),
-              Wrap(
-                spacing: context.rs(8),
-                runSpacing: context.rs(8),
-                children: [1000, 2500, 5000, 10000].map((amount) {
-                  return ActionChip(
-                    label: Text(
-                      '+ ${DynovasFormatters.ngn(amount)}',
-                      style: AppTextStyles.labelLarge(
-                        context,
-                        color: AppColors.richMahogany,
-                      ),
-                    ),
-                    backgroundColor: AppColors.pureWhite,
-                    side: BorderSide(
-                      color: AppColors.richMahogany.withValues(alpha: 0.35),
-                    ),
-                    onPressed: () => _recordPreviewDeposit(
-                      amountNgn: amount,
-                      title: '${selectedBank.bankName} Transfer',
-                      provider: selectedBank.bankName,
-                    ),
-                  );
-                }).toList(),
-              ),
+              ],
             ] else ...[
               Form(
                 key: _formKey,
@@ -606,7 +615,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                           return 'Minimum deposit amount is ₦500';
                         }
                         if (amount > 500000) {
-                          return 'Maximum preview deposit is ₦500,000';
+                          return 'Maximum deposit is ₦500,000';
                         }
                         return null;
                       },
@@ -659,8 +668,8 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                       icon: const Icon(Icons.add_card_rounded, size: 20),
                       label: Text(
                         enteredAmount > 0
-                            ? 'Test Wallet Funding (${DynovasFormatters.ngn(enteredAmount)})'
-                            : 'Test Wallet Funding',
+                            ? 'Fund Wallet (${DynovasFormatters.ngn(enteredAmount)})'
+                            : 'Fund Wallet',
                       ),
                     ),
                   ],
@@ -677,7 +686,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
               Padding(
                 padding: EdgeInsets.symmetric(vertical: context.rs(12)),
                 child: Text(
-                  'No preview deposits recorded yet.',
+                  'No deposits recorded yet.',
                   style: AppTextStyles.bodySmall(context),
                 ),
               )

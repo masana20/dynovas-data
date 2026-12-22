@@ -191,13 +191,15 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
         _generatedPins = pins;
       });
 
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -239,11 +241,9 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
               if (_lastConfirmation != null) ...[
                 DemoModeBanner(
                   isConfirmation: true,
-                  title:
-                      'Preview PIN Generated (${_lastConfirmation!.reference})',
+                  title: 'Exam PIN Generated (${_lastConfirmation!.reference})',
                   message:
-                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}). '
-                      '${ApiConfig.demoBannerMessage}',
+                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
                 ),
                 SizedBox(height: context.rs(12)),
                 if (_generatedPins.isNotEmpty)
@@ -254,7 +254,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Generated Preview PIN${_generatedPins.length > 1 ? 's' : ''}',
+                            'Generated Exam PIN${_generatedPins.length > 1 ? 's' : ''}',
                             style: AppTextStyles.titleSmall(
                               context,
                               color: AppColors.richMahogany,
@@ -292,7 +292,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Serial: ${item.serial} (Preview)',
+                                          'Serial: ${item.serial}',
                                           style: AppTextStyles.labelSmall(
                                             context,
                                           ),
@@ -314,7 +314,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                                       ).showSnackBar(
                                         const SnackBar(
                                           content: Text(
-                                            'Preview PIN copied to clipboard.',
+                                            'Exam PIN copied to clipboard.',
                                           ),
                                         ),
                                       );
@@ -433,27 +433,13 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                     }
                     return null;
                   },
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'e.g. 4928173645',
                     helperText:
                         'Dial *55019*1*NIN# to get your JAMB Profile Code',
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.badge_rounded,
                       color: AppColors.richMahogany,
-                    ),
-                    suffixIcon: TextButton(
-                      key: const Key('jamb_profile_sample'),
-                      onPressed: () {
-                        _profileCodeController.text = '4928173645';
-                        _verifyProfileCode();
-                      },
-                      child: Text(
-                        'Sample',
-                        style: AppTextStyles.labelMedium(
-                          context,
-                          color: AppColors.richMahogany,
-                        ).copyWith(fontWeight: FontWeight.w700),
-                      ),
                     ),
                   ),
                 ),
@@ -490,7 +476,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Profile Verified (Preview)',
+                                'Profile Verified',
                                 style: AppTextStyles.labelMedium(
                                   context,
                                   color: AppColors.success,
@@ -520,6 +506,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                 ),
                 SizedBox(height: context.rs(10)),
                 TextFormField(
+                  key: const Key('jamb_phone_field'),
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   inputFormatters: [
@@ -527,23 +514,12 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                     LengthLimitingTextInputFormatter(15),
                   ],
                   validator: DynovasFormatters.validateNigerianPhone,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'e.g. 08031234567',
                     helperText: 'Phone number linked to the JAMB profile',
-                    prefixIcon: const Icon(
+                    prefixIcon: Icon(
                       Icons.phone_rounded,
                       color: AppColors.richMahogany,
-                    ),
-                    suffixIcon: TextButton(
-                      key: const Key('jamb_phone_sample'),
-                      onPressed: () => _phoneController.text = '08031234567',
-                      child: Text(
-                        'Sample',
-                        style: AppTextStyles.labelMedium(
-                          context,
-                          color: AppColors.richMahogany,
-                        ).copyWith(fontWeight: FontWeight.w700),
-                      ),
                     ),
                   ),
                 ),
@@ -570,7 +546,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Demo Wallet: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                              'Wallet Balance: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.labelMedium(context),
@@ -597,7 +573,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
                 onPressed: _submitExamOrder,
                 icon: const Icon(Icons.school_rounded, size: 20),
                 label: Text(
-                  'Test Exam PIN Purchase (${DynovasFormatters.ngn(_totalAmountNgn)})',
+                  'Buy Exam PIN (${DynovasFormatters.ngn(_totalAmountNgn)})',
                 ),
               ),
             ],
