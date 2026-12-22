@@ -154,7 +154,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(biometricAvailability: availability);
   }
 
-  Future<void> signUp({
+  Future<bool> signUp({
     required String fullName,
     required String username,
     required String email,
@@ -162,6 +162,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String password,
     required bool enableBiometric,
   }) async {
+    var grantedBiometric = false;
+    var availability = state.biometricAvailability;
+
+    // Always talk to the OS system prompt before enabling biometrics on Sign Up
+    if (enableBiometric) {
+      final bioResult = await _biometricService.authenticate(
+        reason:
+            'Allow ${availability.primaryLabel} to enable quick biometric sign-in for Dynovas Data',
+      );
+      grantedBiometric = bioResult.success;
+      if (grantedBiometric) {
+        availability = await _biometricService.checkAvailability();
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final user = AuthUser(
       fullName: fullName.trim(),
@@ -171,7 +186,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
 
     await prefs.setBool(_kLoggedIn, true);
-    await prefs.setBool(_kBiometricEnabled, enableBiometric);
+    await prefs.setBool(_kBiometricEnabled, grantedBiometric);
     await prefs.setString(_kFullName, user.fullName);
     await prefs.setString(_kUsername, user.username);
     await prefs.setString(_kEmail, user.email);
@@ -180,10 +195,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(
       initialized: true,
       isAuthenticated: true,
-      biometricEnabled: enableBiometric,
+      biometricEnabled: grantedBiometric,
+      biometricAvailability: availability,
       user: user,
       savedUser: user,
     );
+    return grantedBiometric;
   }
 
   Future<void> loginWithPassword({
@@ -253,23 +270,30 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<BiometricAuthResult> setBiometricEnabled(bool enable) async {
-    if (enable && state.biometricAvailability.isReady) {
+    var availability = state.biometricAvailability;
+    if (enable) {
+      // Always invoke OS Face ID / Touch ID / Fingerprint prompt so the system
+      // grants permission and verifies the user before enabling the toggle.
       final result = await _biometricService.authenticate(
         reason:
-            'Confirm ${state.biometricAvailability.primaryLabel} to enable quick biometric sign-in',
+            'Confirm ${availability.primaryLabel} to enable quick biometric sign-in for Dynovas Data',
       );
       if (!result.success) {
         return result;
       }
+      availability = await _biometricService.checkAvailability();
     }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kBiometricEnabled, enable);
-    state = state.copyWith(biometricEnabled: enable);
+    state = state.copyWith(
+      biometricEnabled: enable,
+      biometricAvailability: availability,
+    );
     return BiometricAuthResult(
       success: true,
       message: enable
-          ? '${state.biometricAvailability.primaryLabel} login enabled.'
+          ? '${availability.primaryLabel} login enabled.'
           : 'Biometric login disabled.',
     );
   }
@@ -285,23 +309,30 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<BiometricAuthResult> setBiometricForTransactions(bool enable) async {
-    if (enable && state.biometricAvailability.isReady) {
+    var availability = state.biometricAvailability;
+    if (enable) {
+      // Always invoke OS Face ID / Touch ID / Fingerprint prompt to confirm
+      // system access before enabling biometric transaction authorization.
       final result = await _biometricService.authenticate(
         reason:
-            'Confirm ${state.biometricAvailability.primaryLabel} to authorize transactions instead of PIN',
+            'Confirm ${availability.primaryLabel} to authorize Dynovas Data transactions instead of PIN',
       );
       if (!result.success) {
         return result;
       }
+      availability = await _biometricService.checkAvailability();
     }
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kBiometricTx, enable);
-    state = state.copyWith(biometricForTransactions: enable);
+    state = state.copyWith(
+      biometricForTransactions: enable,
+      biometricAvailability: availability,
+    );
     return BiometricAuthResult(
       success: true,
       message: enable
-          ? '${state.biometricAvailability.primaryLabel} enabled for transactions (skips PIN).'
+          ? '${availability.primaryLabel} enabled for transactions (skips PIN).'
           : 'Transaction PIN restored as default.',
     );
   }

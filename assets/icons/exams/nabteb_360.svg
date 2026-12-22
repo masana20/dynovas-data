@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="65%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </radialGradient>
+    <linearGradient id="amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <circle cx="180" cy="180" r="180" fill="url(#bg)"/>
+  <circle cx="180" cy="180" r="162" fill="none" stroke="url(#amber)" stroke-width="8" opacity="0.95"/>
+  <circle cx="180" cy="180" r="150" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.2"/>
+  <!-- Technical gear + book emblem -->
+  <g transform="translate(180,114)">
+    <circle cx="0" cy="0" r="34" fill="none" stroke="url(#amber)" stroke-width="11" stroke-dasharray="14 9"/>
+    <circle cx="0" cy="0" r="22" fill="#0F172A" stroke="#FFFFFF" stroke-width="3"/>
+    <path d="M-12 2 L0 -10 L12 2 L12 10 L-12 10 Z" fill="url(#amber)"/>
+  </g>
+  <text x="180" y="228" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="900" font-size="58" letter-spacing="2" fill="#FFFFFF">NABTEB</text>
+  <rect x="86" y="246" width="188" height="4" rx="2" fill="url(#amber)"/>
+  <text x="180" y="276" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="17" letter-spacing="2" fill="#FDE68A">TECHNICAL BOARD</text>
+</svg>

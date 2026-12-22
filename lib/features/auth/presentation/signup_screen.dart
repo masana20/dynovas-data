@@ -46,7 +46,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
     setState(() => _submitting = true);
     try {
-      await ref
+      final bioGranted = await ref
           .read(authProvider.notifier)
           .signUp(
             fullName: _fullNameController.text,
@@ -60,9 +60,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _enableBiometric
+            bioGranted
                 ? 'Account created! Quick biometric login is enabled.'
-                : 'Account created! Welcome to Dynovas Data.',
+                : (_enableBiometric
+                      ? 'Account created! Enable biometrics anytime in Settings → Security.'
+                      : 'Account created! Welcome to Dynovas Data.'),
           ),
         ),
       );

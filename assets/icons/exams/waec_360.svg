@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#2554C7"/>
+      <stop offset="65%" stop-color="#133182"/>
+      <stop offset="100%" stop-color="#0B1F57"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+  </defs>
+  <circle cx="180" cy="180" r="180" fill="url(#bg)"/>
+  <circle cx="180" cy="180" r="162" fill="none" stroke="url(#gold)" stroke-width="8" opacity="0.92"/>
+  <circle cx="180" cy="180" r="150" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.22"/>
+  <!-- Stylized open book & crest -->
+  <g transform="translate(180,116)">
+    <path d="M-54 10 C-34 -8 -10 -6 0 8 C10 -6 34 -8 54 10 L54 40 C34 24 10 26 0 38 C-10 26 -34 24 -54 40 Z" fill="url(#gold)"/>
+    <path d="M0 8 L0 38" stroke="#0B1F57" stroke-width="3.5"/>
+    <circle cx="0" cy="-22" r="13" fill="url(#gold)"/>
+    <path d="M-24 -12 L0 -34 L24 -12 L0 -2 Z" fill="#FFFFFF" opacity="0.95"/>
+  </g>
+  <text x="180" y="230" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="900" font-size="70" letter-spacing="3" fill="#FFFFFF">WAEC</text>
+  <rect x="96" y="248" width="168" height="4" rx="2" fill="url(#gold)"/>
+  <text x="180" y="278" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="18" letter-spacing="2.5" fill="#FDE047">EXAM COUNCIL</text>
+</svg>

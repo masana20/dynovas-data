@@ -56,7 +56,7 @@ class ServicesScreen extends StatelessWidget {
     _ServiceDirectoryItem(
       title: 'Exam e-PINs',
       description:
-          'Conveniently generate WAEC, NECO, NABTEB and JAMB result checker PINs.',
+          'Conveniently generate WAEC, NECO, NABTEB, NBAIS and JAMB result checker PINs.',
       route: '/exam-pin',
       watermarkIcon: Icons.dialpad_rounded,
       badge: 'New',

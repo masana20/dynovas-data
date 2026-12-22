@@ -637,7 +637,8 @@ void main() {
       await tester.tap(biometricBtn);
       await tester.pumpAndSettle();
 
-      expect(fakeBiometrics.authCalls, equals(1));
+      // Auth call #1 happened during Sign Up (OS permission check), #2 during Biometric Login
+      expect(fakeBiometrics.authCalls, equals(2));
       expect(find.text('Transaction Balance'), findsOneWidget);
     },
   );

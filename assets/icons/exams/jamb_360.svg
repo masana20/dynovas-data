@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#0F9D58"/>
+      <stop offset="65%" stop-color="#066E3B"/>
+      <stop offset="100%" stop-color="#034222"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+  </defs>
+  <circle cx="180" cy="180" r="180" fill="url(#bg)"/>
+  <circle cx="180" cy="180" r="162" fill="none" stroke="url(#gold)" stroke-width="8" opacity="0.95"/>
+  <circle cx="180" cy="180" r="150" fill="none" stroke="#FFFFFF" stroke-width="1.5" opacity="0.25"/>
+  <!-- Graduation cap emblem -->
+  <g transform="translate(180,114)">
+    <polygon points="0,-32 60,-6 0,20 -60,-6" fill="#FFFFFF"/>
+    <path d="M-36 6 L-36 28 C-20 40 20 40 36 28 L36 6 L0 22 Z" fill="url(#gold)"/>
+    <line x1="50" y1="-2" x2="50" y2="30" stroke="#FDE047" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="50" cy="33" r="6" fill="url(#gold)"/>
+  </g>
+  <text x="180" y="232" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="900" font-size="72" letter-spacing="3" fill="#FFFFFF">JAMB</text>
+  <rect x="102" y="250" width="156" height="4" rx="2" fill="url(#gold)"/>
+  <text x="180" y="280" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="18" letter-spacing="2.5" fill="#FEF08A">UTME • DE e-PIN</text>
+</svg>

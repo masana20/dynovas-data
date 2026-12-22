@@ -9,6 +9,7 @@ import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
+import '../../../shared/widgets/exam_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
@@ -100,6 +101,11 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
             pin: '6142-9085-371$n',
             serial: 'NAB2601948$n',
           );
+        case ExamBody.nbais:
+          return _GeneratedExamPin(
+            pin: '7530-2841-906$n',
+            serial: 'NBAIS-26-081$n',
+          );
         case ExamBody.jamb:
           return _GeneratedExamPin(
             pin: '9048-1527-6381-420$n',
@@ -169,29 +175,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
   }
 
   Widget _buildExamLeading(ExamBody exam) {
-    return Container(
-      width: 42,
-      height: 42,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: exam.accentColor.withValues(alpha: 0.14),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: exam.accentColor.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-      ),
-      child: Text(
-        exam.code.length > 4 ? exam.code.substring(0, 4) : exam.code,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: exam.accentColor,
-          letterSpacing: -0.3,
-        ),
-      ),
-    );
+    return ExamCircleAvatar(exam: exam, size: 42);
   }
 
   @override

@@ -324,9 +324,10 @@ enum ExamBody {
     code: 'WAEC',
     title: 'WAEC Result Checker',
     subtitle: 'West African Examinations Council scratch card PIN',
+    assetPath: 'assets/icons/exams/waec_360.png',
     unitPriceNgn: 3400,
     requiresProfileCode: false,
-    accentColor: Color(0xFF1D4ED8),
+    accentColor: Color(0xFF133182),
     badge: 'Popular',
   ),
   neco(
@@ -334,27 +335,40 @@ enum ExamBody {
     code: 'NECO',
     title: 'NECO Result Token',
     subtitle: 'National Examinations Council result checker token',
+    assetPath: 'assets/icons/exams/neco_360.png',
     unitPriceNgn: 1200,
     requiresProfileCode: false,
-    accentColor: Color(0xFF15803D),
+    accentColor: Color(0xFF116E39),
   ),
   nabteb(
     apiName: 'NABTEB',
     code: 'NABTEB',
     title: 'NABTEB Result Checker',
     subtitle: 'National Business & Technical Examinations Board PIN',
+    assetPath: 'assets/icons/exams/nabteb_360.png',
     unitPriceNgn: 950,
     requiresProfileCode: false,
-    accentColor: Color(0xFFB45309),
+    accentColor: Color(0xFF1E293B),
+  ),
+  nbais(
+    apiName: 'NBAIS',
+    code: 'NBAIS',
+    title: 'NBAIS Result Checker',
+    subtitle: 'National Board for Arabic & Islamic Studies PIN',
+    assetPath: 'assets/icons/exams/nbais_360.png',
+    unitPriceNgn: 1000,
+    requiresProfileCode: false,
+    accentColor: Color(0xFF065F46),
   ),
   jamb(
     apiName: 'JAMB',
     code: 'JAMB',
     title: 'JAMB e-PIN (UTME / DE)',
     subtitle: 'Requires your 10-digit JAMB Profile Code',
+    assetPath: 'assets/icons/exams/jamb_360.png',
     unitPriceNgn: 7700,
     requiresProfileCode: true,
-    accentColor: Color(0xFF047857),
+    accentColor: Color(0xFF066E3B),
     badge: 'Profile Code',
   );
 
@@ -363,6 +377,7 @@ enum ExamBody {
     required this.code,
     required this.title,
     required this.subtitle,
+    required this.assetPath,
     required this.unitPriceNgn,
     required this.requiresProfileCode,
     required this.accentColor,
@@ -374,6 +389,7 @@ enum ExamBody {
   final String code;
   final String title;
   final String subtitle;
+  final String assetPath;
   final int unitPriceNgn;
   final bool requiresProfileCode;
   final Color accentColor;

@@ -97,14 +97,21 @@ class BiometricAuthService {
 
   Future<BiometricAuthResult> authenticate({required String reason}) async {
     try {
-      final supported = await _localAuth.isDeviceSupported();
+      final supported = await _localAuth.isDeviceSupported().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
       if (!supported) {
         return const BiometricAuthResult(
           success: false,
-          message: 'Biometric authentication is not supported on this device.',
+          message:
+              'Biometric hardware is not supported or enabled on this device.',
         );
       }
 
+      // Calling authenticate() directly triggers the native iOS Face ID
+      // permission prompt ("Allow Dynovas Data to use Face ID?") and Android
+      // BiometricPrompt immediately.
       final authenticated = await _localAuth.authenticate(
         localizedReason: reason,
         options: const AuthenticationOptions(
@@ -119,7 +126,7 @@ class BiometricAuthService {
       }
       return const BiometricAuthResult(
         success: false,
-        message: 'Biometric verification was cancelled.',
+        message: 'Biometric permission or scan was cancelled.',
       );
     } on MissingPluginException {
       return const BiometricAuthResult(
@@ -135,22 +142,36 @@ class BiometricAuthService {
               'No fingerprint or Face ID is enrolled on this device yet. Set it up in device Settings first.',
         );
       }
+      if (code.contains('notavailable')) {
+        return const BiometricAuthResult(
+          success: false,
+          message:
+              'Biometric access is turned off for Dynovas Data. Enable Face ID / Touch ID in device Settings.',
+        );
+      }
+      if (code.contains('passcodenotset')) {
+        return const BiometricAuthResult(
+          success: false,
+          message:
+              'Set a device passcode / screen lock in Settings before enabling biometrics.',
+        );
+      }
       if (code.contains('lockedout')) {
         return const BiometricAuthResult(
           success: false,
           message:
-              'Too many failed attempts. Biometrics are temporarily locked — use your password instead.',
+              'Too many failed attempts. Biometrics are temporarily locked — unlock with your device passcode first.',
         );
       }
       return BiometricAuthResult(
         success: false,
         message:
-            e.message ?? 'Biometric verification failed. Try password login.',
+            e.message ?? 'Biometric verification failed. Please try again.',
       );
     } catch (_) {
       return const BiometricAuthResult(
         success: false,
-        message: 'Unable to start biometric prompt right now.',
+        message: 'Unable to open system biometric prompt right now.',
       );
     }
   }
