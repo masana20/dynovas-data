@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/catalog_provider.dart';
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -27,12 +29,16 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
   String _selectedDataType = 'SME';
   String? _selectedPlanId;
+  bool _submitting = false;
   DemoTransaction? _lastConfirmation;
 
   @override
   void initState() {
     super.initState();
     _syncDataTypeAndPlan(_selectedNetwork);
+    Future.microtask(
+      () => ref.read(catalogProvider.notifier).syncFromBackend(),
+    );
   }
 
   @override
@@ -42,9 +48,11 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     super.dispose();
   }
 
+  List<DataPlan> get _allDataPlans => ref.read(catalogProvider).dataPlans;
+
   List<String> _availableDataTypes(TelecomNetwork network) {
     final seen = <String>[];
-    for (final plan in MockData.dataPlans) {
+    for (final plan in _allDataPlans) {
       if (plan.network == network && !seen.contains(plan.category)) {
         seen.add(plan.category);
       }
@@ -52,7 +60,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     return seen;
   }
 
-  List<DataPlan> get _plansForSelection => MockData.dataPlans
+  List<DataPlan> get _plansForSelection => _allDataPlans
       .where(
         (p) => p.network == _selectedNetwork && p.category == _selectedDataType,
       )
@@ -81,7 +89,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   }
 
   int _planCountForType(String type) {
-    return MockData.dataPlans
+    return _allDataPlans
         .where((p) => p.network == _selectedNetwork && p.category == type)
         .length;
   }
@@ -93,7 +101,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     } else if (!types.contains(_selectedDataType) && types.isNotEmpty) {
       _selectedDataType = types.first;
     }
-    final plans = MockData.dataPlans.where(
+    final plans = _allDataPlans.where(
       (p) => p.network == network && p.category == _selectedDataType,
     );
     _selectedPlanId = plans.isNotEmpty ? plans.first.id : null;
@@ -101,51 +109,57 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
 
   Future<void> _submitPreviewOrder() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     final plan = _selectedPlan;
     if (plan == null) return;
 
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
-    final authorized = await showTransactionPinSheet(
+    final authCred = await showTransactionAuthSheet(
       context: context,
       ref: ref,
       title: '${plan.network.label} ${plan.volume} ${plan.category} Data',
       recipient: phone,
       amountNgn: plan.priceNgn,
     );
-    if (!authorized || !mounted) return;
+    if (authCred == null || !mounted) return;
 
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoPurchase(
-          title: '${plan.network.label} ${plan.volume} ${plan.category} Data',
-          recipient: phone,
-          provider: plan.network.label,
-          amountNgn: plan.priceNgn,
-          category: TransactionCategory.data,
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .purchaseData(plan: plan, phone: phone, authCred: authCred);
+
+      if (!mounted) return;
+      setState(() => _lastConfirmation = tx);
+
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
         );
+      }
 
-    setState(() => _lastConfirmation = tx);
-
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview recorded: ${plan.network.label} ${plan.volume} (${plan.category}) for $phone. ${ApiConfig.demoBannerMessage}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${tx.status}: ${plan.network.label} ${plan.volume} (${plan.category}) for $phone (${tx.reference}).',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(catalogProvider);
     final dataTypes = _availableDataTypes(_selectedNetwork);
     final plans = _plansForSelection;
     final selectedPlan = _selectedPlan;

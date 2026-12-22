@@ -1,26 +1,28 @@
 /// Central API & environment configuration for Dynovas Data.
 ///
-/// While the production domain and backend are being provisioned, [kUseMockData]
-/// defaults to `true` so the entire app runs cleanly offline with zero network errors.
+/// Connects to the live hardened preview backend at
+/// `https://dynovas.masanatel.com/api/v1` by default (overrideable via
+/// `--dart-define=API_BASE_URL=https://api.dynovasdata.com/api/v1` once your
+/// custom domain is live, or `--dart-define=USE_MOCK_DATA=true` for offline tests).
 class ApiConfig {
   ApiConfig._();
 
-  /// Toggle to run against local preview mock data while backend/domain is pending.
+  /// Set `--dart-define=USE_MOCK_DATA=true` to force local offline preview data.
   static const bool kUseMockData = bool.fromEnvironment(
     'USE_MOCK_DATA',
-    defaultValue: true,
+    defaultValue: false,
   );
 
-  /// Placeholder production API base URL (overrideable via --dart-define=API_BASE_URL=...).
+  /// Live Dynovas Data API base URL (overrideable via --dart-define=API_BASE_URL=...).
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://api.dynovasdata.com/api/v1',
+    defaultValue: 'https://dynovas.masanatel.com/api/v1',
   );
 
-  /// Public website / legal host placeholder.
+  /// Public website / legal host.
   static const String appPublicUrl = String.fromEnvironment(
     'APP_PUBLIC_URL',
-    defaultValue: 'https://dynovasdata.com',
+    defaultValue: 'https://dynovas.masanatel.com',
   );
 
   /// Support contact email.
@@ -33,7 +35,7 @@ class ApiConfig {
   static const String onboardingSeenKey = 'dynovas_onboarding_seen';
   static const String balanceHiddenKey = 'dynovas_balance_hidden';
 
-  /// Standard demo confirmation banner message.
+  /// Standard sandbox confirmation banner message.
   static const String demoBannerMessage =
-      'Live transactions activate once server connection is enabled.';
+      'Connected to Dynovas Sandbox API — live telecom vending activates once production VTU keys are enabled.';
 }

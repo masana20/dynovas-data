@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -93,8 +94,12 @@ class ProfileScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
   ) async {
+    final isLiveApi = !ref.read(apiClientProvider).useMockMode;
+    final passwordCtrl = TextEditingController();
+
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: AppColors.pureWhite,
@@ -102,75 +107,106 @@ class ProfileScreen extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetCtx) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Delete Account',
-                  style: AppTextStyles.headlineSmall(context),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'You just selected to delete your Dynovas Data account. To ensure this was not a mistake, do you want to proceed?',
-                  style: AppTextStyles.bodySmall(
-                    context,
-                    color: AppColors.textPrimary,
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Delete Account',
+                    style: AppTextStyles.headlineSmall(context),
                   ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    OutlinedButton(
-                      key: const Key('delete_account_cancel_btn'),
-                      onPressed: () => Navigator.of(sheetCtx).pop(false),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(96, 44),
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: Color(0xFFD1D5DB)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text('Cancel'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You just selected to delete your Dynovas Data account. To ensure this was not a mistake, do you want to proceed?',
+                    style: AppTextStyles.bodySmall(
+                      context,
+                      color: AppColors.textPrimary,
                     ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      key: const Key('delete_account_confirm_btn'),
-                      onPressed: () => Navigator.of(sheetCtx).pop(true),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(96, 44),
-                        backgroundColor: AppColors.error,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                  ),
+                  if (isLiveApi) ...[
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: passwordCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm Account Password',
+                        prefixIcon: Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppColors.error,
                         ),
                       ),
-                      child: const Text('Delete'),
                     ),
                   ],
-                ),
-              ],
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        key: const Key('delete_account_cancel_btn'),
+                        onPressed: () => Navigator.of(sheetCtx).pop(false),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(96, 44),
+                          foregroundColor: AppColors.textPrimary,
+                          side: const BorderSide(color: Color(0xFFD1D5DB)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(
+                        key: const Key('delete_account_confirm_btn'),
+                        onPressed: () => Navigator.of(sheetCtx).pop(true),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(96, 44),
+                          backgroundColor: AppColors.error,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
       },
     );
 
+    final password = passwordCtrl.text;
+    passwordCtrl.dispose();
+
     if (confirmed == true) {
-      ref.read(demoWalletProvider.notifier).resetDemoData();
-      await ref.read(authProvider.notifier).deleteAccount();
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Account deleted locally on this device.'),
-        ),
-      );
-      context.go('/login');
+      try {
+        await ref
+            .read(authProvider.notifier)
+            .deleteAccount(currentPassword: isLiveApi ? password : null);
+        ref.read(demoWalletProvider.notifier).resetDemoData();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your Dynovas Data account has been deleted.'),
+          ),
+        );
+        context.go('/login');
+      } on ApiException catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 

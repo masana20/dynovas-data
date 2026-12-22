@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
+import '../../home/providers/demo_wallet_provider.dart';
+import '../../notifications/providers/notifications_provider.dart';
 import '../providers/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -47,6 +50,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _afterLoginSync() async {
+    final fcmToken = ref.read(notificationsProvider).fcmToken;
+    if (fcmToken != null && fcmToken.isNotEmpty) {
+      await ref.read(authProvider.notifier).registerDeviceFcmToken(fcmToken);
+    }
+    await Future.wait([
+      ref.read(demoWalletProvider.notifier).syncFromBackend(),
+      ref.read(notificationsProvider.notifier).syncFromBackend(),
+    ]);
+  }
+
   Future<void> _handlePasswordLogin() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -59,8 +73,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             identifier: _identifierController.text,
             password: _passwordController.text,
           );
+      await _afterLoginSync();
       if (!mounted) return;
       context.go('/home');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -71,6 +91,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final result = await ref.read(authProvider.notifier).loginWithBiometrics();
     if (!mounted) return;
     if (result.success) {
+      await _afterLoginSync();
+      if (!mounted) return;
       context.go('/home');
     } else if (result.message != null) {
       ScaffoldMessenger.of(

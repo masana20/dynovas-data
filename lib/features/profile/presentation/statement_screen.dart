@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -20,6 +21,7 @@ class StatementScreen extends ConsumerStatefulWidget {
 class _StatementScreenState extends ConsumerState<StatementScreen> {
   DateTime? _startDate;
   DateTime? _endDate;
+  bool _loading = false;
   List<DemoTransaction>? _generatedRows;
 
   final _dateFmt = DateFormat('dd MMM yyyy');
@@ -46,7 +48,8 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
     });
   }
 
-  void _submitStatement() {
+  Future<void> _submitStatement() async {
+    if (_loading) return;
     if (_startDate == null || _endDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -61,6 +64,68 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
           content: Text('End date must be on or after the start date.'),
         ),
       );
+      return;
+    }
+
+    final api = ref.read(apiClientProvider);
+    if (!api.useMockMode) {
+      setState(() => _loading = true);
+      try {
+        final isoFmt = DateFormat('yyyy-MM-dd');
+        final res = await api.get(
+          '/wallet/statement',
+          query: {
+            'from': isoFmt.format(_startDate!),
+            'to': isoFmt.format(_endDate!),
+          },
+        );
+        final data = res['data'] as Map<String, dynamic>;
+        final rawEntries = data['entries'];
+        final rows = <DemoTransaction>[];
+        if (rawEntries is List) {
+          for (final item in rawEntries) {
+            if (item is Map<String, dynamic>) {
+              final isCredit = item['direction'] == 'credit';
+              final amtRaw = item['amountNgn'];
+              rows.add(
+                DemoTransaction(
+                  id: (item['transactionId'] ?? item['id'] ?? '').toString(),
+                  title: (item['narration'] ?? 'Ledger Entry').toString(),
+                  recipient: isCredit ? 'Credit' : 'Debit',
+                  provider: isCredit ? 'Wallet Credit' : 'Wallet Debit',
+                  amountNgn: amtRaw is num ? amtRaw.round() : 0,
+                  category: isCredit
+                      ? TransactionCategory.funding
+                      : TransactionCategory.data,
+                  timestamp:
+                      DateTime.tryParse(
+                        item['createdAt']?.toString() ?? '',
+                      )?.toLocal() ??
+                      DateTime.now(),
+                  status: 'Successful',
+                  reference: (item['reference'] ?? '').toString(),
+                ),
+              );
+            }
+          }
+        }
+        if (!mounted) return;
+        setState(() => _generatedRows = rows);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Statement loaded (${rows.length} ledger entr${rows.length == 1 ? 'y' : 'ies'}).',
+            ),
+          ),
+        );
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
       return;
     }
 
@@ -144,14 +209,14 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
             ),
             SizedBox(height: context.rs(20)),
             FilledButton(
-              onPressed: _submitStatement,
+              onPressed: _loading ? null : _submitStatement,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.ctaCopper,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text('Submit'),
+              child: Text(_loading ? 'Loading...' : 'Submit'),
             ),
 
             if (_generatedRows != null) ...[
@@ -160,7 +225,7 @@ class _StatementScreenState extends ConsumerState<StatementScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Statement Preview (${_generatedRows!.length})',
+                    'Statement (${_generatedRows!.length})',
                     style: AppTextStyles.titleLarge(context),
                   ),
                   if (_generatedRows!.isNotEmpty)

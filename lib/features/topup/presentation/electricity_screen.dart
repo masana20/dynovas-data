@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -41,6 +42,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
   String? _verifiedMeterNumber;
   String? _verifiedCustomerName;
   String? _verifiedAddress;
+  bool _submitting = false;
   DemoTransaction? _lastConfirmation;
   String? _lastPreviewToken;
 
@@ -66,7 +68,7 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
     });
   }
 
-  void _verifyMeter() {
+  Future<void> _verifyMeter() async {
     FocusScope.of(context).unfocus();
     final meter = _meterController.text.trim();
     if (meter.length < 10) {
@@ -78,68 +80,98 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
       return;
     }
 
-    // Preview verification mirroring BankAura `GET /api/validatemeter`
-    setState(() {
-      _verifiedMeterNumber = meter;
-      _verifiedCustomerName =
-          'Dynovas Preview Customer (${_selectedDisco.code})';
-      _verifiedAddress = '${_selectedDisco.coverage} • ${_meterType.label}';
-    });
+    try {
+      final info = await ref
+          .read(demoWalletProvider.notifier)
+          .verifyMeter(
+            disco: _selectedDisco,
+            meterNumber: meter,
+            meterType: _meterType,
+          );
+      if (!mounted) return;
+      setState(() {
+        _verifiedMeterNumber = meter;
+        _verifiedCustomerName = info.customerName;
+        _verifiedAddress = info.address;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _submitElectricityOrder() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
     final meter = _meterController.text.trim();
     if (_verifiedMeterNumber != meter) {
-      _verifyMeter();
+      await _verifyMeter();
+      if (!mounted) return;
     }
 
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
 
-    final authorized = await showTransactionPinSheet(
+    final authCred = await showTransactionAuthSheet(
       context: context,
       ref: ref,
       title: '${_selectedDisco.code} ${_meterType.label} Electricity',
       recipient: 'Meter $meter',
       amountNgn: amount,
     );
-    if (!authorized || !mounted) return;
+    if (authCred == null || !mounted) return;
 
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoPurchase(
-          title: '${_selectedDisco.code} ${_meterType.label} Electricity',
-          recipient: 'Meter $meter • $phone',
-          provider: _selectedDisco.code,
-          amountNgn: amount,
-          category: TransactionCategory.electricity,
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .purchaseElectricity(
+            disco: _selectedDisco,
+            meterNumber: meter,
+            meterType: _meterType,
+            amountNgn: amount,
+            customerPhone: phone,
+            customerName: _verifiedCustomerName,
+            authCred: authCred,
+          );
+
+      if (!mounted) return;
+      final serverToken = tx.meta['token']?.toString();
+      setState(() {
+        _lastConfirmation = tx;
+        _lastPreviewToken = _meterType == MeterType.prepaid
+            ? (serverToken != null && serverToken.isNotEmpty
+                  ? serverToken
+                  : '4829-1054-7392-6180-3421')
+            : null;
+      });
+
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
         );
+      }
 
-    setState(() {
-      _lastConfirmation = tx;
-      _lastPreviewToken = _meterType == MeterType.prepaid
-          ? '4829-1054-7392-6180-3421'
-          : null;
-    });
-
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview recorded: ${_selectedDisco.code} ${DynovasFormatters.ngn(amount)} for meter $meter. ${ApiConfig.demoBannerMessage}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${tx.status}: ${_selectedDisco.code} ${DynovasFormatters.ngn(amount)} for meter $meter (${tx.reference}).',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Widget _buildDiscoLeading(ElectricityDisco disco) {

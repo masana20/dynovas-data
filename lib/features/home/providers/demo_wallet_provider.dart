@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../shared/widgets/transaction_pin_sheet.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../notifications/models/app_notification.dart';
 import '../../notifications/providers/notifications_provider.dart';
 
@@ -10,37 +13,100 @@ class DemoWalletState {
     required this.balanceNgn,
     required this.balanceHidden,
     required this.transactions,
+    this.virtualAccounts = const [],
+    this.loading = false,
   });
 
   final int balanceNgn;
   final bool balanceHidden;
   final List<DemoTransaction> transactions;
+  final List<VirtualBankAccount> virtualAccounts;
+  final bool loading;
+
+  List<VirtualBankAccount> get effectiveVirtualAccounts =>
+      virtualAccounts.isNotEmpty ? virtualAccounts : MockData.virtualAccounts;
 
   DemoWalletState copyWith({
     int? balanceNgn,
     bool? balanceHidden,
     List<DemoTransaction>? transactions,
+    List<VirtualBankAccount>? virtualAccounts,
+    bool? loading,
   }) {
     return DemoWalletState(
       balanceNgn: balanceNgn ?? this.balanceNgn,
       balanceHidden: balanceHidden ?? this.balanceHidden,
       transactions: transactions ?? this.transactions,
+      virtualAccounts: virtualAccounts ?? this.virtualAccounts,
+      loading: loading ?? this.loading,
     );
   }
 }
 
+class CableVerifyInfo {
+  const CableVerifyInfo({
+    required this.customerName,
+    this.currentBouquet,
+    this.dueDate,
+  });
+
+  final String customerName;
+  final String? currentBouquet;
+  final String? dueDate;
+}
+
+class MeterVerifyInfo {
+  const MeterVerifyInfo({
+    required this.customerName,
+    required this.address,
+    required this.meterType,
+  });
+
+  final String customerName;
+  final String address;
+  final String meterType;
+}
+
 class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
-  DemoWalletNotifier(this._ref)
+  DemoWalletNotifier(this._ref, this._api)
     : super(
         DemoWalletState(
-          balanceNgn: MockData.initialDemoBalanceNgn,
+          balanceNgn: _api.useMockMode ? MockData.initialDemoBalanceNgn : 0,
           balanceHidden: false,
-          transactions: MockData.initialTransactions(),
+          transactions: _api.useMockMode
+              ? MockData.initialTransactions()
+              : const [],
         ),
       );
 
   final Ref _ref;
+  final ApiClient _api;
   int _seq = 100;
+
+  bool get isLiveApi => !_api.useMockMode;
+
+  String _makeIdempotencyKey(String prefix) {
+    _seq += 1;
+    return 'mob_${prefix}_${DateTime.now().microsecondsSinceEpoch}_$_seq';
+  }
+
+  Map<String, String> _authHeaders(
+    TransactionAuthCredential cred,
+    String idempotencyKey,
+  ) {
+    return {
+      'Idempotency-Key': idempotencyKey,
+      if (cred.biometricToken != null && cred.biometricToken!.isNotEmpty)
+        'x-biometric-token': cred.biometricToken!,
+    };
+  }
+
+  Map<String, dynamic> _authBody(TransactionAuthCredential cred) {
+    if (cred.pin != null && cred.pin!.length == 4) {
+      return {'transactionPin': cred.pin};
+    }
+    return const {};
+  }
 
   NotificationCategory _mapNotifCategory(TransactionCategory category) {
     switch (category) {
@@ -61,6 +127,319 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
 
   void toggleBalanceVisibility() {
     state = state.copyWith(balanceHidden: !state.balanceHidden);
+  }
+
+  /// Hydrates real wallet balance, dedicated virtual accounts, and transactions
+  /// from `GET /wallet` and `GET /transactions`.
+  Future<void> syncFromBackend() async {
+    if (!isLiveApi) return;
+    if (!_ref.read(authProvider).isAuthenticated) return;
+
+    state = state.copyWith(loading: true);
+    try {
+      final results = await Future.wait([
+        _api.get('/wallet'),
+        _api.get('/transactions', query: {'limit': '50'}),
+      ]);
+
+      final walletData = results[0]['data'] as Map<String, dynamic>;
+      final txData = results[1]['data'] as Map<String, dynamic>;
+
+      final balanceRaw = walletData['balanceNgn'];
+      final balanceNgn = balanceRaw is num ? balanceRaw.round() : 0;
+
+      final liveUser = AuthUser.fromApiJson({
+        'virtualAccounts': walletData['virtualAccounts'],
+      });
+
+      final rawTxList = txData['transactions'];
+      final transactions = <DemoTransaction>[];
+      if (rawTxList is List) {
+        for (final item in rawTxList) {
+          if (item is Map<String, dynamic>) {
+            transactions.add(DemoTransaction.fromApiJson(item));
+          }
+        }
+      }
+
+      state = state.copyWith(
+        balanceNgn: balanceNgn,
+        virtualAccounts: liveUser.virtualAccounts,
+        transactions: transactions,
+        loading: false,
+      );
+    } catch (_) {
+      state = state.copyWith(loading: false);
+    }
+  }
+
+  DemoTransaction _applyBackendTxResult(Map<String, dynamic> res) {
+    final data = res['data'] as Map<String, dynamic>;
+    final tx = DemoTransaction.fromApiJson(
+      data['transaction'] as Map<String, dynamic>,
+    );
+    final balRaw = data['walletBalanceNgn'];
+    final newBalance = balRaw is num ? balRaw.round() : state.balanceNgn;
+
+    final updatedList = [
+      tx,
+      ...state.transactions.where((item) => item.id != tx.id),
+    ];
+    state = state.copyWith(balanceNgn: newBalance, transactions: updatedList);
+
+    // Refresh server notifications inbox asynchronously
+    _ref.read(notificationsProvider.notifier).syncFromBackend();
+    return tx;
+  }
+
+  Future<DemoTransaction> fundWalletPreview({
+    required int amountNgn,
+    required String title,
+    required String provider,
+    required String gateway,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoFunding(amountNgn, title: title, provider: provider);
+    }
+
+    final res = await _api.post(
+      '/wallet/fund/preview',
+      body: {
+        'amountNgn': amountNgn,
+        'provider': provider,
+        'gateway': gateway,
+        'idempotencyKey': _makeIdempotencyKey('fund'),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<DemoTransaction> purchaseData({
+    required DataPlan plan,
+    required String phone,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: '${plan.network.label} ${plan.volume} ${plan.category} Data',
+        recipient: phone,
+        provider: plan.network.label,
+        amountNgn: plan.priceNgn,
+        category: TransactionCategory.data,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('data');
+    final res = await _api.post(
+      '/vtu/data',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'planId': plan.id,
+        'phone': phone,
+        'portedNumber': true,
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<DemoTransaction> purchaseAirtime({
+    required TelecomNetwork network,
+    required String phone,
+    required int amountNgn,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: '${network.label} Airtime Top-Up',
+        recipient: phone,
+        provider: network.label,
+        amountNgn: amountNgn,
+        category: TransactionCategory.airtime,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('airtime');
+    final res = await _api.post(
+      '/vtu/airtime',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'network': network.code,
+        'phone': phone,
+        'amountNgn': amountNgn,
+        'portedNumber': true,
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<CableVerifyInfo> verifyCable({
+    required CableProvider provider,
+    required String smartcardNumber,
+  }) async {
+    if (!isLiveApi) {
+      return CableVerifyInfo(
+        customerName: 'Dynovas Preview Subscriber (${provider.label})',
+      );
+    }
+    final res = await _api.post(
+      '/vtu/cable/verify',
+      body: {'provider': provider.code, 'smartcardNumber': smartcardNumber},
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return CableVerifyInfo(
+      customerName: (data['customerName'] ?? 'Verified Subscriber').toString(),
+      currentBouquet: data['currentBouquet']?.toString(),
+      dueDate: data['dueDate']?.toString(),
+    );
+  }
+
+  Future<DemoTransaction> purchaseCable({
+    required UtilityPlan plan,
+    required String smartcardNumber,
+    required String customerPhone,
+    String? customerName,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: plan.name,
+        recipient: '${plan.cableProvider.label} • $smartcardNumber',
+        provider: plan.cableProvider.label,
+        amountNgn: plan.priceNgn,
+        category: TransactionCategory.cable,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('cable');
+    final res = await _api.post(
+      '/vtu/cable',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'planId': plan.id,
+        'smartcardNumber': smartcardNumber,
+        'customerPhone': customerPhone,
+        if (customerName != null && customerName.isNotEmpty)
+          'customerName': customerName,
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<MeterVerifyInfo> verifyMeter({
+    required ElectricityDisco disco,
+    required String meterNumber,
+    required MeterType meterType,
+  }) async {
+    if (!isLiveApi) {
+      return MeterVerifyInfo(
+        customerName: 'Dynovas Preview Customer (${disco.code})',
+        address: '${disco.coverage} • ${meterType.label}',
+        meterType: meterType.label,
+      );
+    }
+
+    final res = await _api.post(
+      '/vtu/electricity/verify',
+      body: {
+        'discoCode': disco.code,
+        'meterNumber': meterNumber,
+        'meterType': meterType == MeterType.prepaid ? 'PREPAID' : 'POSTPAID',
+      },
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return MeterVerifyInfo(
+      customerName: (data['customerName'] ?? 'Verified Meter').toString(),
+      address: (data['address'] ?? disco.coverage).toString(),
+      meterType: (data['meterType'] ?? meterType.label).toString(),
+    );
+  }
+
+  Future<DemoTransaction> purchaseElectricity({
+    required ElectricityDisco disco,
+    required String meterNumber,
+    required MeterType meterType,
+    required int amountNgn,
+    required String customerPhone,
+    String? customerName,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: '${disco.code} ${meterType.label} Electricity',
+        recipient: 'Meter $meterNumber • $customerPhone',
+        provider: disco.code,
+        amountNgn: amountNgn,
+        category: TransactionCategory.electricity,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('power');
+    final res = await _api.post(
+      '/vtu/electricity',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'discoCode': disco.code,
+        'meterNumber': meterNumber,
+        'meterType': meterType == MeterType.prepaid ? 'PREPAID' : 'POSTPAID',
+        'amountNgn': amountNgn,
+        'customerPhone': customerPhone,
+        if (customerName != null && customerName.isNotEmpty)
+          'customerName': customerName,
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<String> verifyJambProfile(String profileCode) async {
+    if (!isLiveApi) {
+      return 'Dynovas Preview Candidate (UTME)';
+    }
+    final res = await _api.post(
+      '/vtu/exam/verify-jamb',
+      body: {'profileCode': profileCode},
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return (data['candidateName'] ?? 'Verified JAMB Candidate').toString();
+  }
+
+  Future<DemoTransaction> purchaseExamPin({
+    required ExamBody exam,
+    required int quantity,
+    String? profileCode,
+    required TransactionAuthCredential authCred,
+  }) async {
+    final qtyLabel = quantity == 1 ? '1 PIN' : '$quantity PINs';
+    final recipient = exam.requiresProfileCode
+        ? 'Profile ${profileCode ?? ''}'
+        : '${exam.code} • $qtyLabel';
+
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: '${exam.title} ($qtyLabel)',
+        recipient: recipient,
+        provider: exam.code,
+        amountNgn: exam.unitPriceNgn * quantity,
+        category: TransactionCategory.exam,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('exam');
+    final res = await _api.post(
+      '/vtu/exam',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'examCode': exam.code,
+        'quantity': quantity,
+        if (profileCode != null && profileCode.trim().length == 10)
+          'profileCode': profileCode.trim(),
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
   }
 
   DemoTransaction recordDemoPurchase({
@@ -143,14 +522,16 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
 
   void resetDemoData() {
     state = DemoWalletState(
-      balanceNgn: MockData.initialDemoBalanceNgn,
+      balanceNgn: _api.useMockMode ? MockData.initialDemoBalanceNgn : 0,
       balanceHidden: false,
-      transactions: MockData.initialTransactions(),
+      transactions: _api.useMockMode
+          ? MockData.initialTransactions()
+          : const [],
     );
   }
 }
 
 final demoWalletProvider =
     StateNotifierProvider<DemoWalletNotifier, DemoWalletState>(
-      (ref) => DemoWalletNotifier(ref),
+      (ref) => DemoWalletNotifier(ref, ref.read(apiClientProvider)),
     );

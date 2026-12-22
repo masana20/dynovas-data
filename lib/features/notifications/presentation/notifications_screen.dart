@@ -161,6 +161,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   body: p.body,
                                   category: p.category,
                                   target: p.target,
+                                  triggerRemoteBackendTest: true,
                                 );
                             if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(

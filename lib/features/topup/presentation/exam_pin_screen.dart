@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -44,6 +45,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
 
   String? _verifiedProfileCode;
   String? _verifiedCandidateName;
+  bool _submitting = false;
   DemoTransaction? _lastConfirmation;
   List<_GeneratedExamPin> _generatedPins = const [];
 
@@ -64,7 +66,7 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
     _verifiedCandidateName = null;
   }
 
-  void _verifyProfileCode() {
+  Future<void> _verifyProfileCode() async {
     FocusScope.of(context).unfocus();
     final code = _profileCodeController.text.trim();
     if (code.length != 10) {
@@ -76,10 +78,21 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
       return;
     }
 
-    setState(() {
-      _verifiedProfileCode = code;
-      _verifiedCandidateName = 'Dynovas Preview Candidate (UTME)';
-    });
+    try {
+      final candidateName = await ref
+          .read(demoWalletProvider.notifier)
+          .verifyJambProfile(code);
+      if (!mounted) return;
+      setState(() {
+        _verifiedProfileCode = code;
+        _verifiedCandidateName = candidateName;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   List<_GeneratedExamPin> _createPreviewPins(ExamBody exam, int qty) {
@@ -117,12 +130,13 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
 
   Future<void> _submitExamOrder() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
     if (_selectedExam.requiresProfileCode) {
       final code = _profileCodeController.text.trim();
       if (_verifiedProfileCode != code) {
-        _verifyProfileCode();
+        await _verifyProfileCode();
+        if (!mounted) return;
       }
     }
 
@@ -131,47 +145,75 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
         ? 'Profile ${_profileCodeController.text.trim()}'
         : '${_selectedExam.code} • $qtyLabel';
 
-    final authorized = await showTransactionPinSheet(
+    final authCred = await showTransactionAuthSheet(
       context: context,
       ref: ref,
       title: '${_selectedExam.title} ($qtyLabel)',
       recipient: recipient,
       amountNgn: _totalAmountNgn,
     );
-    if (!authorized || !mounted) return;
+    if (authCred == null || !mounted) return;
 
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoPurchase(
-          title: '${_selectedExam.title} ($qtyLabel)',
-          recipient: recipient,
-          provider: _selectedExam.code,
-          amountNgn: _totalAmountNgn,
-          category: TransactionCategory.exam,
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .purchaseExamPin(
+            exam: _selectedExam,
+            quantity: _quantity,
+            profileCode: _selectedExam.requiresProfileCode
+                ? _profileCodeController.text.trim()
+                : null,
+            authCred: authCred,
+          );
+
+      if (!mounted) return;
+      final serverPinsRaw = tx.meta['pins'];
+      final parsedPins = <_GeneratedExamPin>[];
+      if (serverPinsRaw is List) {
+        for (final entry in serverPinsRaw) {
+          if (entry is Map) {
+            parsedPins.add(
+              _GeneratedExamPin(
+                pin: (entry['pin'] ?? '').toString(),
+                serial: (entry['serial'] ?? '').toString(),
+              ),
+            );
+          }
+        }
+      }
+      final pins = parsedPins.isNotEmpty
+          ? parsedPins
+          : _createPreviewPins(_selectedExam, _quantity);
+
+      setState(() {
+        _lastConfirmation = tx;
+        _generatedPins = pins;
+      });
+
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
         );
+      }
 
-    final pins = _createPreviewPins(_selectedExam, _quantity);
-
-    setState(() {
-      _lastConfirmation = tx;
-      _generatedPins = pins;
-    });
-
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview recorded: ${_selectedExam.code} ($qtyLabel). ${ApiConfig.demoBannerMessage}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${tx.status}: ${_selectedExam.code} ($qtyLabel) — ${tx.reference}.',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Widget _buildExamLeading(ExamBody exam) {

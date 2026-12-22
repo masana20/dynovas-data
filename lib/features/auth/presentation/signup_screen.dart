@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../home/providers/demo_wallet_provider.dart';
+import '../../notifications/providers/notifications_provider.dart';
 import '../providers/auth_provider.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
@@ -23,6 +26,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _pinController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
@@ -37,6 +41,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _pinController.dispose();
     super.dispose();
   }
 
@@ -46,6 +51,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
     setState(() => _submitting = true);
     try {
+      final rawPin = _pinController.text.trim();
       final bioGranted = await ref
           .read(authProvider.notifier)
           .signUp(
@@ -54,8 +60,17 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             email: _emailController.text,
             phone: DynovasFormatters.normalizePhone(_phoneController.text),
             password: _passwordController.text,
+            transactionPin: rawPin.length == 4 ? rawPin : null,
             enableBiometric: _enableBiometric,
           );
+      final fcmToken = ref.read(notificationsProvider).fcmToken;
+      if (fcmToken != null && fcmToken.isNotEmpty) {
+        await ref.read(authProvider.notifier).registerDeviceFcmToken(fcmToken);
+      }
+      await Future.wait([
+        ref.read(demoWalletProvider.notifier).syncFromBackend(),
+        ref.read(notificationsProvider.notifier).syncFromBackend(),
+      ]);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -69,6 +84,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         ),
       );
       context.go('/home');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -242,13 +262,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           obscureText: _obscurePassword,
                           textInputAction: TextInputAction.next,
                           validator: (v) {
-                            if (v == null || v.length < 6) {
-                              return 'Password must be at least 6 characters';
+                            if (v == null || v.length < 8) {
+                              return 'Password must be at least 8 characters';
                             }
                             return null;
                           },
                           decoration: InputDecoration(
-                            hintText: 'Minimum 6 characters',
+                            hintText: 'Minimum 8 characters',
                             prefixIcon: const Icon(
                               Icons.lock_outline_rounded,
                               color: AppColors.richMahogany,
@@ -304,6 +324,50 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                     : Icons.visibility_outlined,
                                 color: AppColors.textSecondary,
                               ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: context.rs(14)),
+
+                        Text(
+                          '4-Digit Transaction PIN (Optional)',
+                          style: AppTextStyles.labelLarge(
+                            context,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: context.rs(8)),
+                        TextFormField(
+                          key: const Key('signup_pin_field'),
+                          controller: _pinController,
+                          keyboardType: TextInputType.number,
+                          obscureText: true,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(4),
+                          ],
+                          validator: (v) {
+                            final trimmed = (v ?? '').trim();
+                            if (trimmed.isEmpty) return null;
+                            if (trimmed.length != 4) {
+                              return 'Enter exactly 4 digits';
+                            }
+                            if (const {
+                              '0000',
+                              '1111',
+                              '1234',
+                              '2222',
+                              '4321',
+                            }.contains(trimmed)) {
+                              return 'Choose a stronger PIN (avoid 1234 or repeated digits)';
+                            }
+                            return null;
+                          },
+                          decoration: const InputDecoration(
+                            hintText: 'e.g. 2468 (used to approve purchases)',
+                            prefixIcon: Icon(
+                              Icons.pin_outlined,
+                              color: AppColors.richMahogany,
                             ),
                           ),
                         ),

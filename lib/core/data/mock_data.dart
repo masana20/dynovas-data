@@ -84,6 +84,7 @@ class DemoTransaction {
     required this.timestamp,
     required this.status,
     required this.reference,
+    this.meta = const {},
   });
 
   final String id;
@@ -95,6 +96,44 @@ class DemoTransaction {
   final DateTime timestamp;
   final String status;
   final String reference;
+  final Map<String, dynamic> meta;
+
+  static TransactionCategory parseCategory(String? raw) {
+    switch ((raw ?? '').trim().toLowerCase()) {
+      case 'data':
+        return TransactionCategory.data;
+      case 'airtime':
+        return TransactionCategory.airtime;
+      case 'cable':
+        return TransactionCategory.cable;
+      case 'electricity':
+        return TransactionCategory.electricity;
+      case 'exam':
+        return TransactionCategory.exam;
+      default:
+        return TransactionCategory.funding;
+    }
+  }
+
+  factory DemoTransaction.fromApiJson(Map<String, dynamic> json) {
+    final amountRaw = json['amountNgn'];
+    final amountNgn = amountRaw is num ? amountRaw.round() : 0;
+    final parsedDate = DateTime.tryParse(json['timestamp']?.toString() ?? '');
+    return DemoTransaction(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? 'Transaction').toString(),
+      recipient: (json['recipient'] ?? '').toString(),
+      provider: (json['provider'] ?? '').toString(),
+      amountNgn: amountNgn,
+      category: parseCategory(json['category']?.toString()),
+      timestamp: parsedDate?.toLocal() ?? DateTime.now(),
+      status: (json['status'] ?? 'Successful').toString(),
+      reference: (json['reference'] ?? '').toString(),
+      meta: json['meta'] is Map
+          ? Map<String, dynamic>.from(json['meta'] as Map)
+          : const {},
+    );
+  }
 }
 
 enum CableProvider {

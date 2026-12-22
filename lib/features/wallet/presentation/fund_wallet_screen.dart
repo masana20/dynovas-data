@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -30,9 +31,10 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
   final _amountController = TextEditingController(text: '5000');
 
   _FundingTab _activeTab = _FundingTab.bankTransfer;
-  VirtualBankAccount _selectedBank = MockData.virtualAccounts.first;
+  String? _selectedBankId;
   FundingGateway _selectedGateway = FundingGateway.monnify;
   int _selectedPreset = 5000;
+  bool _submitting = false;
   DemoTransaction? _lastFunding;
 
   @override
@@ -60,43 +62,62 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
     );
   }
 
-  void _recordPreviewDeposit({
+  Future<void> _recordPreviewDeposit({
     required int amountNgn,
     required String title,
     required String provider,
-  }) {
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoFunding(amountNgn, title: title, provider: provider);
+    String gateway = 'VIRTUAL_ACCOUNT',
+  }) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .fundWalletPreview(
+            amountNgn: amountNgn,
+            title: title,
+            provider: provider,
+            gateway: gateway,
+          );
 
-    setState(() => _lastFunding = tx);
+      if (!mounted) return;
+      setState(() => _lastFunding = tx);
 
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview wallet credited with ${DynovasFormatters.ngn(amountNgn)} via $provider.',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Wallet credited with ${DynovasFormatters.ngn(tx.amountNgn)} via $provider.',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
-  void _submitOnlineFunding() {
+  Future<void> _submitOnlineFunding() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
-    _recordPreviewDeposit(
+    await _recordPreviewDeposit(
       amountNgn: amount,
       title: 'Wallet Deposit (${_selectedGateway.title})',
       provider: _selectedGateway.title,
+      gateway: _selectedGateway.code,
     );
   }
 
@@ -156,6 +177,11 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
+    final virtualAccounts = wallet.effectiveVirtualAccounts;
+    final selectedBank = virtualAccounts.firstWhere(
+      (b) => b.id == _selectedBankId,
+      orElse: () => virtualAccounts.first,
+    );
     final recentFunding = wallet.transactions
         .where((tx) => tx.category == TransactionCategory.funding)
         .take(4)
@@ -336,11 +362,11 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
               SizedBox(height: context.rs(10)),
               BottomSheetPickerField<VirtualBankAccount>(
                 key: const Key('virtual_bank_picker'),
-                value: _selectedBank,
+                value: selectedBank,
                 sheetTitle: 'Select Virtual Bank',
                 sheetSubtitle:
                     'Transfer to any of your dedicated accounts for instant wallet credit.',
-                options: MockData.virtualAccounts
+                options: virtualAccounts
                     .map(
                       (bank) => BottomSheetOption<VirtualBankAccount>(
                         value: bank,
@@ -351,7 +377,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                       ),
                     )
                     .toList(),
-                onChanged: (bank) => setState(() => _selectedBank = bank),
+                onChanged: (bank) => setState(() => _selectedBankId = bank.id),
               ),
               SizedBox(height: context.rs(16)),
 
@@ -364,18 +390,18 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                     children: [
                       Row(
                         children: [
-                          _buildBankLeading(_selectedBank),
+                          _buildBankLeading(selectedBank),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _selectedBank.bankName,
+                                  selectedBank.bankName,
                                   style: AppTextStyles.titleMedium(context),
                                 ),
                                 Text(
-                                  'Dedicated Virtual Account (Preview)',
+                                  'Dedicated Virtual Account',
                                   style: AppTextStyles.labelSmall(context),
                                 ),
                               ],
@@ -408,7 +434,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     _formatAccountNumber(
-                                      _selectedBank.accountNumber,
+                                      selectedBank.accountNumber,
                                     ),
                                     style: AppTextStyles.headlineMedium(
                                       context,
@@ -420,8 +446,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                             ),
                             FilledButton.icon(
                               key: const Key('copy_virtual_account_btn'),
-                              onPressed: () =>
-                                  _copyAccountNumber(_selectedBank),
+                              onPressed: () => _copyAccountNumber(selectedBank),
                               style: FilledButton.styleFrom(
                                 minimumSize: Size(0, context.rs(40)),
                                 padding: EdgeInsets.symmetric(
@@ -437,12 +462,12 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                       SizedBox(height: context.rs(12)),
                       _InfoKeyValueRow(
                         label: 'Account Name',
-                        value: _selectedBank.accountName,
+                        value: selectedBank.accountName,
                       ),
                       const Divider(height: 16, color: AppColors.warmBorder),
                       _InfoKeyValueRow(
                         label: 'Transfer Fee',
-                        value: _selectedBank.feeNote,
+                        value: selectedBank.feeNote,
                       ),
                     ],
                   ),
@@ -450,9 +475,9 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
               ),
               SizedBox(height: context.rs(16)),
 
-              // Simulate Instant Bank Transfer (Preview Mode)
+              // Simulate Instant Bank Transfer (Sandbox / Preview)
               Text(
-                'Simulate Bank Transfer (Offline Preview)',
+                'Simulate Bank Transfer (Sandbox Preview)',
                 style: AppTextStyles.titleSmall(context),
               ),
               SizedBox(height: context.rs(8)),
@@ -474,8 +499,8 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
                     ),
                     onPressed: () => _recordPreviewDeposit(
                       amountNgn: amount,
-                      title: '${_selectedBank.bankName} Transfer',
-                      provider: _selectedBank.bankName,
+                      title: '${selectedBank.bankName} Transfer',
+                      provider: selectedBank.bankName,
                     ),
                   );
                 }).toList(),

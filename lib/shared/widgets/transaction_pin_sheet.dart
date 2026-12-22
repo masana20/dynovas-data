@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_spacing.dart';
 import '../../core/utils/formatters.dart';
 import '../../features/auth/providers/auth_provider.dart';
 
-/// Authorizes a transaction cleanly:
-/// - If the user enabled **Fingerprint / Touch ID / Face ID for Transactions**
-///   in Settings → Security, it triggers the native biometric prompt directly
-///   (skipping the 4-digit PIN keypad!).
-/// - Otherwise (or as fallback if biometrics are cancelled/unavailable), it
-///   opens the 4-digit Transaction PIN bottom sheet.
-///
-/// Returns `true` if authorized, `false` if cancelled.
-Future<bool> showTransactionPinSheet({
+/// Carries either the user's entered 4-digit PIN or their OS-verified stored
+/// biometric transaction token for backend purchase authorization.
+class TransactionAuthCredential {
+  const TransactionAuthCredential.pin(this.pin) : biometricToken = null;
+  const TransactionAuthCredential.biometric(this.biometricToken) : pin = null;
+
+  final String? pin;
+  final String? biometricToken;
+}
+
+/// Authorizes a transaction cleanly and returns a [TransactionAuthCredential]
+/// ready to send to the backend API (or `null` if cancelled).
+Future<TransactionAuthCredential?> showTransactionAuthSheet({
   required BuildContext context,
   required WidgetRef ref,
   required String title,
@@ -22,6 +27,7 @@ Future<bool> showTransactionPinSheet({
   required int amountNgn,
 }) async {
   final auth = ref.read(authProvider);
+  final isLiveApi = !ref.read(apiClientProvider).useMockMode;
   String? fallbackNotice;
 
   if (auth.biometricForTransactions) {
@@ -31,14 +37,26 @@ Future<bool> showTransactionPinSheet({
           summary: '$title (${DynovasFormatters.ngn(amountNgn)})',
         );
     if (bioResult.success) {
-      return true;
+      if (!isLiveApi) {
+        return const TransactionAuthCredential.biometric('mock_bio_token');
+      }
+      final storedBioToken = await ref
+          .read(authProvider.notifier)
+          .getStoredBiometricToken();
+      if (storedBioToken != null && storedBioToken.isNotEmpty) {
+        return TransactionAuthCredential.biometric(storedBioToken);
+      }
+      fallbackNotice =
+          'Re-enable biometrics in Settings → Security or enter your 4-digit PIN.';
+    } else {
+      if (!context.mounted) return null;
+      fallbackNotice =
+          bioResult.message ?? 'Use your 4-digit Transaction PIN instead.';
     }
-    if (!context.mounted) return false;
-    fallbackNotice =
-        bioResult.message ?? 'Use your 4-digit Transaction PIN instead.';
   }
 
-  final result = await showModalBottomSheet<bool>(
+  if (!context.mounted) return null;
+  return showModalBottomSheet<TransactionAuthCredential>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -53,11 +71,32 @@ Future<bool> showTransactionPinSheet({
       initialError: fallbackNotice,
     ),
   );
-  return result == true;
+}
+
+/// Backwards-compatible boolean wrapper around [showTransactionAuthSheet].
+Future<bool> showTransactionPinSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required String title,
+  required String recipient,
+  required int amountNgn,
+}) async {
+  final cred = await showTransactionAuthSheet(
+    context: context,
+    ref: ref,
+    title: title,
+    recipient: recipient,
+    amountNgn: amountNgn,
+  );
+  return cred != null;
 }
 
 /// Prompts the user to set or change their 4-digit Transaction PIN.
-Future<bool> showSetTransactionPinSheet({required BuildContext context}) async {
+Future<bool> showSetTransactionPinSheet({
+  required BuildContext context,
+  String? currentPassword,
+  String? currentPin,
+}) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -66,7 +105,10 @@ Future<bool> showSetTransactionPinSheet({required BuildContext context}) async {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => const _SetTransactionPinSheetBody(),
+    builder: (_) => _SetTransactionPinSheetBody(
+      currentPassword: currentPassword,
+      currentPin: currentPin,
+    ),
   );
   return result == true;
 }
@@ -109,9 +151,15 @@ class _TransactionPinSheetBodyState
     });
 
     if (_pin.length == 4) {
+      final isLiveApi = !ref.read(apiClientProvider).useMockMode;
+      if (isLiveApi) {
+        // Server verifies bcrypt PIN + enforces 5-attempt lockout
+        Navigator.of(context).pop(TransactionAuthCredential.pin(_pin));
+        return;
+      }
       final ok = ref.read(authProvider.notifier).verifyTransactionPin(_pin);
       if (ok) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop(TransactionAuthCredential.pin(_pin));
       } else {
         setState(() {
           _pin = '';
@@ -144,7 +192,27 @@ class _TransactionPinSheetBodyState
           );
       if (!mounted) return;
       if (result.success) {
-        Navigator.of(context).pop(true);
+        final isLiveApi = !ref.read(apiClientProvider).useMockMode;
+        if (!isLiveApi) {
+          Navigator.of(
+            context,
+          ).pop(const TransactionAuthCredential.biometric('mock_bio_token'));
+          return;
+        }
+        final bioToken = await ref
+            .read(authProvider.notifier)
+            .getStoredBiometricToken();
+        if (!mounted) return;
+        if (bioToken != null && bioToken.isNotEmpty) {
+          Navigator.of(
+            context,
+          ).pop(TransactionAuthCredential.biometric(bioToken));
+        } else {
+          setState(
+            () => _errorText =
+                'Biometric key not registered on this device. Enter your 4-digit PIN.',
+          );
+        }
       } else {
         setState(() => _errorText = result.message);
       }
@@ -201,7 +269,7 @@ class _TransactionPinSheetBodyState
                   ),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(context).pop(null),
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -266,7 +334,8 @@ class _TransactionPinSheetBodyState
                   color: AppColors.error,
                 ),
               ),
-            ] else if (!auth.hasCustomPin) ...[
+            ] else if (!auth.hasCustomPin &&
+                ref.read(apiClientProvider).useMockMode) ...[
               SizedBox(height: context.rs(8)),
               Text(
                 'Default preview PIN: ${AuthState.defaultPreviewPin} (change anytime in Profile)',
@@ -294,7 +363,10 @@ class _TransactionPinSheetBodyState
 }
 
 class _SetTransactionPinSheetBody extends ConsumerStatefulWidget {
-  const _SetTransactionPinSheetBody();
+  const _SetTransactionPinSheetBody({this.currentPassword, this.currentPin});
+
+  final String? currentPassword;
+  final String? currentPin;
 
   @override
   ConsumerState<_SetTransactionPinSheetBody> createState() =>
@@ -306,10 +378,11 @@ class _SetTransactionPinSheetBodyState
   String _firstPin = '';
   String _currentPin = '';
   bool _confirmStep = false;
+  bool _saving = false;
   String? _errorText;
 
   Future<void> _onDigitTap(String digit) async {
-    if (_currentPin.length >= 4) return;
+    if (_saving || _currentPin.length >= 4) return;
     setState(() {
       _currentPin += digit;
       _errorText = null;
@@ -324,11 +397,27 @@ class _SetTransactionPinSheetBodyState
         });
       } else {
         if (_currentPin == _firstPin) {
-          await ref
-              .read(authProvider.notifier)
-              .updateTransactionPin(_currentPin);
-          if (!mounted) return;
-          Navigator.of(context).pop(true);
+          setState(() => _saving = true);
+          try {
+            await ref
+                .read(authProvider.notifier)
+                .updateTransactionPin(
+                  _currentPin,
+                  currentPassword: widget.currentPassword,
+                  currentPin: widget.currentPin,
+                );
+            if (!mounted) return;
+            Navigator.of(context).pop(true);
+          } on ApiException catch (e) {
+            if (!mounted) return;
+            setState(() {
+              _saving = false;
+              _firstPin = '';
+              _currentPin = '';
+              _confirmStep = false;
+              _errorText = e.message;
+            });
+          }
         } else {
           setState(() {
             _firstPin = '';
@@ -395,7 +484,7 @@ class _SetTransactionPinSheetBodyState
                   ),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(context).pop(null),
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],

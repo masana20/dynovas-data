@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../services/biometric_auth_service.dart';
 
 class AuthUser {
@@ -9,17 +12,72 @@ class AuthUser {
     required this.username,
     required this.email,
     required this.phone,
+    this.id,
+    this.referralCode,
+    this.virtualAccounts = const [],
   });
 
+  final String? id;
   final String fullName;
   final String username;
   final String email;
   final String phone;
+  final String? referralCode;
+  final List<VirtualBankAccount> virtualAccounts;
 
   String get firstName {
     final trimmed = fullName.trim();
     if (trimmed.isEmpty) return username;
     return trimmed.split(RegExp(r'\s+')).first;
+  }
+
+  static Color _bankAccent(String shortCode) {
+    switch (shortCode.toUpperCase()) {
+      case 'MNP':
+        return const Color(0xFF1D4ED8);
+      case 'WEMA':
+        return const Color(0xFF7E22CE);
+      case 'PALM':
+        return const Color(0xFF6D28D9);
+      case 'STR':
+        return const Color(0xFFB91C1C);
+      default:
+        return const Color(0xFF8C410E);
+    }
+  }
+
+  factory AuthUser.fromApiJson(Map<String, dynamic> json) {
+    final rawVAs = json['virtualAccounts'];
+    final accounts = <VirtualBankAccount>[];
+    if (rawVAs is List) {
+      for (final item in rawVAs) {
+        if (item is Map<String, dynamic>) {
+          final shortCode = (item['shortCode'] ?? 'BNK').toString();
+          accounts.add(
+            VirtualBankAccount(
+              id: (item['id'] ?? shortCode).toString(),
+              bankName: (item['bankName'] ?? 'Bank').toString(),
+              shortCode: shortCode,
+              accountNumber: (item['accountNumber'] ?? '').toString(),
+              accountName: (item['accountName'] ?? 'Dynovas Data').toString(),
+              feeNote: (item['feeNote'] ?? 'Instant auto-credit').toString(),
+              accentColor: _bankAccent(shortCode),
+              badge: item['badge']?.toString(),
+            ),
+          );
+        }
+      }
+    }
+
+    return AuthUser(
+      id: json['id']?.toString(),
+      fullName: (json['fullName'] ?? 'Dynovas User').toString(),
+      username: (json['username'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      referralCode: json['referralCode']?.toString(),
+      virtualAccounts: accounts,
+    );
   }
 }
 
@@ -95,9 +153,10 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._biometricService) : super(AuthState.initial);
+  AuthNotifier(this._biometricService, this._api) : super(AuthState.initial);
 
   final BiometricAuthService _biometricService;
+  final ApiClient _api;
 
   static const _kLoggedIn = 'dynovas_auth_logged_in';
   static const _kBiometricEnabled = 'dynovas_auth_biometric_enabled';
@@ -108,6 +167,32 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const _kUsername = 'dynovas_auth_username';
   static const _kEmail = 'dynovas_auth_email';
   static const _kPhone = 'dynovas_auth_phone';
+
+  bool get isLiveApi => !_api.useMockMode;
+
+  Future<void> _persistUserPrefs(
+    SharedPreferences prefs,
+    AuthUser user, {
+    required bool loggedIn,
+    bool? biometricEnabled,
+    bool? biometricTx,
+    bool? twoFactorEnabled,
+  }) async {
+    await prefs.setBool(_kLoggedIn, loggedIn);
+    await prefs.setString(_kFullName, user.fullName);
+    await prefs.setString(_kUsername, user.username);
+    await prefs.setString(_kEmail, user.email);
+    await prefs.setString(_kPhone, user.phone);
+    if (biometricEnabled != null) {
+      await prefs.setBool(_kBiometricEnabled, biometricEnabled);
+    }
+    if (biometricTx != null) {
+      await prefs.setBool(_kBiometricTx, biometricTx);
+    }
+    if (twoFactorEnabled != null) {
+      await prefs.setBool(_kTwoFactorEnabled, twoFactorEnabled);
+    }
+  }
 
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
@@ -133,6 +218,87 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: savedEmail,
         phone: savedPhone ?? '',
       );
+    }
+
+    // Live API session hydration: verify stored JWT via GET /users/me
+    if (isLiveApi && isLoggedIn) {
+      final token = await _api.tokenStorage.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        try {
+          final res = await _api.get('/users/me');
+          final userJson =
+              (res['data'] as Map<String, dynamic>)['user']
+                  as Map<String, dynamic>;
+          final liveUser = AuthUser.fromApiJson(userJson);
+          final liveBioLogin = userJson['biometricLoginEnabled'] == true;
+          final liveBioTx = userJson['biometricForTransactions'] == true;
+          final live2fa = userJson['twoFactorEnabled'] == true;
+          final liveCustomPin = userJson['hasCustomPin'] == true;
+
+          await _persistUserPrefs(
+            prefs,
+            liveUser,
+            loggedIn: true,
+            biometricEnabled: liveBioLogin,
+            biometricTx: liveBioTx,
+            twoFactorEnabled: live2fa,
+          );
+
+          state = AuthState(
+            initialized: true,
+            isAuthenticated: true,
+            biometricEnabled: liveBioLogin,
+            biometricForTransactions: liveBioTx,
+            twoFactorEnabled: live2fa,
+            biometricAvailability: availability,
+            transactionPin: hasCustomPin
+                ? storedPin
+                : AuthState.defaultPreviewPin,
+            hasCustomPin: liveCustomPin,
+            user: liveUser,
+            savedUser: liveUser,
+          );
+          return;
+        } on ApiException catch (e) {
+          if (e.statusCode == 401) {
+            await _api.tokenStorage.clearSessionTokens();
+            await prefs.setBool(_kLoggedIn, false);
+            state = AuthState(
+              initialized: true,
+              isAuthenticated: false,
+              biometricEnabled: biometricEnabled,
+              biometricForTransactions: biometricForTransactions,
+              twoFactorEnabled: twoFactorEnabled,
+              biometricAvailability: availability,
+              transactionPin: hasCustomPin
+                  ? storedPin
+                  : AuthState.defaultPreviewPin,
+              hasCustomPin: hasCustomPin,
+              user: null,
+              savedUser: savedUser,
+            );
+            return;
+          }
+          // Network offline — keep cached session cleanly
+        }
+      } else {
+        await prefs.setBool(_kLoggedIn, false);
+        state = AuthState(
+          initialized: true,
+          isAuthenticated: false,
+          biometricEnabled: biometricEnabled,
+          biometricForTransactions: biometricForTransactions,
+          twoFactorEnabled: twoFactorEnabled,
+          biometricAvailability: availability,
+          transactionPin: hasCustomPin
+              ? storedPin
+              : AuthState.defaultPreviewPin,
+          hasCustomPin: hasCustomPin,
+          user: null,
+          savedUser: savedUser,
+        );
+        return;
+      }
     }
 
     state = AuthState(
@@ -161,6 +327,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String phone,
     required String password,
     required bool enableBiometric,
+    String? transactionPin,
+    String? referralCode,
   }) async {
     var grantedBiometric = false;
     var availability = state.biometricAvailability;
@@ -178,6 +346,62 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     final prefs = await SharedPreferences.getInstance();
+
+    if (isLiveApi) {
+      final res = await _api.post(
+        '/auth/register',
+        auth: false,
+        body: {
+          'fullName': fullName.trim(),
+          'username': username.trim(),
+          'email': email.trim().toLowerCase(),
+          'phone': phone.trim(),
+          'password': password,
+          'enableBiometric': grantedBiometric,
+          if (transactionPin != null && transactionPin.length == 4)
+            'transactionPin': transactionPin,
+          if (referralCode != null && referralCode.trim().isNotEmpty)
+            'referralCode': referralCode.trim(),
+        },
+      );
+      final data = res['data'] as Map<String, dynamic>;
+      final accessToken = data['accessToken']?.toString() ?? '';
+      final refreshToken = data['refreshToken']?.toString() ?? '';
+      final bioToken = data['biometricToken']?.toString();
+      final userJson = data['user'] as Map<String, dynamic>;
+      final liveUser = AuthUser.fromApiJson(userJson);
+
+      await _api.tokenStorage.saveSessionTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+      if (bioToken != null && bioToken.isNotEmpty) {
+        await _api.tokenStorage.saveBiometricToken(bioToken);
+      }
+
+      await _persistUserPrefs(
+        prefs,
+        liveUser,
+        loggedIn: true,
+        biometricEnabled: grantedBiometric,
+        biometricTx: false,
+        twoFactorEnabled: false,
+      );
+
+      state = state.copyWith(
+        initialized: true,
+        isAuthenticated: true,
+        biometricEnabled: grantedBiometric,
+        biometricForTransactions: false,
+        twoFactorEnabled: false,
+        hasCustomPin: userJson['hasCustomPin'] == true,
+        biometricAvailability: availability,
+        user: liveUser,
+        savedUser: liveUser,
+      );
+      return grantedBiometric;
+    }
+
     final user = AuthUser(
       fullName: fullName.trim(),
       username: username.trim(),
@@ -185,12 +409,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       phone: phone.trim(),
     );
 
-    await prefs.setBool(_kLoggedIn, true);
-    await prefs.setBool(_kBiometricEnabled, grantedBiometric);
-    await prefs.setString(_kFullName, user.fullName);
-    await prefs.setString(_kUsername, user.username);
-    await prefs.setString(_kEmail, user.email);
-    await prefs.setString(_kPhone, user.phone);
+    await _persistUserPrefs(
+      prefs,
+      user,
+      loggedIn: true,
+      biometricEnabled: grantedBiometric,
+    );
 
     state = state.copyWith(
       initialized: true,
@@ -209,6 +433,50 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final cleaned = identifier.trim();
+
+    if (isLiveApi) {
+      final res = await _api.post(
+        '/auth/login',
+        auth: false,
+        body: {'identifier': cleaned, 'password': password},
+      );
+      final data = res['data'] as Map<String, dynamic>;
+      final accessToken = data['accessToken']?.toString() ?? '';
+      final refreshToken = data['refreshToken']?.toString() ?? '';
+      final userJson = data['user'] as Map<String, dynamic>;
+      final liveUser = AuthUser.fromApiJson(userJson);
+
+      await _api.tokenStorage.saveSessionTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+
+      final bioLogin = userJson['biometricLoginEnabled'] == true;
+      final bioTx = userJson['biometricForTransactions'] == true;
+      final twoFa = userJson['twoFactorEnabled'] == true;
+      final hasPin = userJson['hasCustomPin'] == true;
+
+      await _persistUserPrefs(
+        prefs,
+        liveUser,
+        loggedIn: true,
+        biometricEnabled: bioLogin,
+        biometricTx: bioTx,
+        twoFactorEnabled: twoFa,
+      );
+
+      state = state.copyWith(
+        initialized: true,
+        isAuthenticated: true,
+        biometricEnabled: bioLogin,
+        biometricForTransactions: bioTx,
+        twoFactorEnabled: twoFa,
+        hasCustomPin: hasPin,
+        user: liveUser,
+        savedUser: liveUser,
+      );
+      return;
+    }
 
     final existing = state.savedUser;
     final user =
@@ -230,11 +498,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
             phone: RegExp(r'^[0-9+]+$').hasMatch(cleaned) ? cleaned : '',
           );
 
-    await prefs.setBool(_kLoggedIn, true);
-    await prefs.setString(_kFullName, user.fullName);
-    await prefs.setString(_kUsername, user.username);
-    await prefs.setString(_kEmail, user.email);
-    await prefs.setString(_kPhone, user.phone);
+    await _persistUserPrefs(prefs, user, loggedIn: true);
 
     state = state.copyWith(
       initialized: true,
@@ -249,7 +513,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       return const BiometricAuthResult(
         success: false,
         message:
-            'Sign in with your password first and enable Fingerprint / Face ID in Profile or Sign Up.',
+            'Sign in with your password first and enable Fingerprint / Face ID in Settings → Security.',
       );
     }
 
@@ -263,13 +527,68 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kLoggedIn, true);
 
+    if (isLiveApi) {
+      final bioToken = await _api.tokenStorage.getBiometricToken();
+      if (bioToken == null || bioToken.isEmpty) {
+        return const BiometricAuthResult(
+          success: false,
+          message:
+              'Biometric device key missing. Sign in with password and re-enable biometrics in Security.',
+        );
+      }
+      try {
+        final res = await _api.post(
+          '/auth/biometric/login',
+          auth: false,
+          body: {
+            'identifier': state.savedUser!.email,
+            'biometricToken': bioToken,
+          },
+        );
+        final data = res['data'] as Map<String, dynamic>;
+        final userJson = data['user'] as Map<String, dynamic>;
+        final liveUser = AuthUser.fromApiJson(userJson);
+
+        await _api.tokenStorage.saveSessionTokens(
+          accessToken: data['accessToken']?.toString() ?? '',
+          refreshToken: data['refreshToken']?.toString() ?? '',
+        );
+
+        await _persistUserPrefs(
+          prefs,
+          liveUser,
+          loggedIn: true,
+          biometricEnabled: userJson['biometricLoginEnabled'] == true,
+          biometricTx: userJson['biometricForTransactions'] == true,
+          twoFactorEnabled: userJson['twoFactorEnabled'] == true,
+        );
+
+        state = state.copyWith(
+          isAuthenticated: true,
+          hasCustomPin: userJson['hasCustomPin'] == true,
+          biometricEnabled: userJson['biometricLoginEnabled'] == true,
+          biometricForTransactions:
+              userJson['biometricForTransactions'] == true,
+          twoFactorEnabled: userJson['twoFactorEnabled'] == true,
+          user: liveUser,
+          savedUser: liveUser,
+        );
+        return const BiometricAuthResult(success: true);
+      } on ApiException catch (e) {
+        return BiometricAuthResult(success: false, message: e.message);
+      }
+    }
+
+    await prefs.setBool(_kLoggedIn, true);
     state = state.copyWith(isAuthenticated: true, user: state.savedUser);
     return const BiometricAuthResult(success: true);
   }
 
-  Future<BiometricAuthResult> setBiometricEnabled(bool enable) async {
+  Future<BiometricAuthResult> setBiometricEnabled(
+    bool enable, {
+    String? currentPassword,
+  }) async {
     var availability = state.biometricAvailability;
     if (enable) {
       // Always invoke OS Face ID / Touch ID / Fingerprint prompt so the system
@@ -282,6 +601,37 @@ class AuthNotifier extends StateNotifier<AuthState> {
         return result;
       }
       availability = await _biometricService.checkAvailability();
+    }
+
+    if (isLiveApi) {
+      try {
+        if (enable) {
+          final res = await _api.post(
+            '/auth/biometric/enable',
+            body: {
+              'currentPassword': currentPassword,
+              'biometricLoginEnabled': true,
+              'biometricForTransactions': state.biometricForTransactions,
+            },
+          );
+          final bioToken =
+              (res['data'] as Map<String, dynamic>)['biometricToken']
+                  ?.toString();
+          if (bioToken != null && bioToken.isNotEmpty) {
+            await _api.tokenStorage.saveBiometricToken(bioToken);
+          }
+        } else {
+          await _api.patch(
+            '/users/me/security',
+            body: {
+              'currentPassword': currentPassword,
+              'biometricLoginEnabled': false,
+            },
+          );
+        }
+      } on ApiException catch (e) {
+        return BiometricAuthResult(success: false, message: e.message);
+      }
     }
 
     final prefs = await SharedPreferences.getInstance();
@@ -302,13 +652,57 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return enteredPin == state.transactionPin;
   }
 
-  Future<void> updateTransactionPin(String newPin) async {
+  Future<void> updateTransactionPin(
+    String newPin, {
+    String? currentPin,
+    String? currentPassword,
+  }) async {
+    if (isLiveApi) {
+      await _api.patch(
+        '/users/me/pin',
+        body: {
+          'newPin': newPin,
+          if (currentPin != null && currentPin.length == 4)
+            'currentPin': currentPin,
+          if (currentPassword != null && currentPassword.isNotEmpty)
+            'currentPassword': currentPassword,
+        },
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kTxPin, newPin);
     state = state.copyWith(transactionPin: newPin, hasCustomPin: true);
   }
 
-  Future<BiometricAuthResult> setBiometricForTransactions(bool enable) async {
+  Future<void> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (isLiveApi) {
+      final res = await _api.patch(
+        '/users/me/password',
+        body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+      );
+      final data = res['data'] as Map<String, dynamic>?;
+      final access = data?['accessToken']?.toString();
+      final refresh = data?['refreshToken']?.toString();
+      if (access != null && refresh != null) {
+        await _api.tokenStorage.saveSessionTokens(
+          accessToken: access,
+          refreshToken: refresh,
+        );
+      }
+      state = state.copyWith(
+        biometricEnabled: false,
+        biometricForTransactions: false,
+      );
+    }
+  }
+
+  Future<BiometricAuthResult> setBiometricForTransactions(
+    bool enable, {
+    String? currentPassword,
+  }) async {
     var availability = state.biometricAvailability;
     if (enable) {
       // Always invoke OS Face ID / Touch ID / Fingerprint prompt to confirm
@@ -323,6 +717,37 @@ class AuthNotifier extends StateNotifier<AuthState> {
       availability = await _biometricService.checkAvailability();
     }
 
+    if (isLiveApi) {
+      try {
+        if (enable) {
+          final res = await _api.post(
+            '/auth/biometric/enable',
+            body: {
+              'currentPassword': currentPassword,
+              'biometricLoginEnabled': state.biometricEnabled,
+              'biometricForTransactions': true,
+            },
+          );
+          final bioToken =
+              (res['data'] as Map<String, dynamic>)['biometricToken']
+                  ?.toString();
+          if (bioToken != null && bioToken.isNotEmpty) {
+            await _api.tokenStorage.saveBiometricToken(bioToken);
+          }
+        } else {
+          await _api.patch(
+            '/users/me/security',
+            body: {
+              'currentPassword': currentPassword,
+              'biometricForTransactions': false,
+            },
+          );
+        }
+      } on ApiException catch (e) {
+        return BiometricAuthResult(success: false, message: e.message);
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kBiometricTx, enable);
     state = state.copyWith(
@@ -335,6 +760,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
           ? '${availability.primaryLabel} enabled for transactions (skips PIN).'
           : 'Transaction PIN restored as default.',
     );
+  }
+
+  Future<String?> getStoredBiometricToken() {
+    return _api.tokenStorage.getBiometricToken();
   }
 
   Future<BiometricAuthResult> authorizeTransactionWithBiometrics({
@@ -352,19 +781,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  Future<void> setTwoFactorEnabled(bool enable) async {
+  Future<void> setTwoFactorEnabled(
+    bool enable, {
+    String? currentPassword,
+  }) async {
+    if (isLiveApi) {
+      await _api.patch(
+        '/users/me/security',
+        body: {'currentPassword': currentPassword, 'twoFactorEnabled': enable},
+      );
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kTwoFactorEnabled, enable);
     state = state.copyWith(twoFactorEnabled: enable);
   }
 
+  Future<void> registerDeviceFcmToken(String fcmToken) async {
+    if (!isLiveApi || !state.isAuthenticated || fcmToken.trim().length < 10) {
+      return;
+    }
+    try {
+      await _api.post('/users/me/fcm-token', body: {'token': fcmToken.trim()});
+    } catch (_) {
+      // Non-fatal: retried on next login/refresh
+    }
+  }
+
   Future<void> signOut() async {
+    if (isLiveApi) {
+      try {
+        await _api.post('/auth/logout', body: {'revokeBiometric': false});
+      } catch (_) {}
+      await _api.tokenStorage.clearSessionTokens();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, false);
     state = state.copyWith(isAuthenticated: false, clearUser: true);
   }
 
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount({String? currentPassword}) async {
+    if (isLiveApi) {
+      await _api.delete(
+        '/users/me',
+        body: {'currentPassword': currentPassword},
+      );
+      await _api.tokenStorage.clearAll();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kLoggedIn);
     await prefs.remove(_kBiometricEnabled);
@@ -393,5 +855,8 @@ final biometricAuthServiceProvider = Provider<BiometricAuthService>(
 );
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
-  return AuthNotifier(ref.read(biometricAuthServiceProvider));
+  return AuthNotifier(
+    ref.read(biometricAuthServiceProvider),
+    ref.read(apiClientProvider),
+  );
 });

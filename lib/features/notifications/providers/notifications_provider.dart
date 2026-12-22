@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/routing/app_router.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../models/app_notification.dart';
 import '../services/push_notification_service.dart';
 
@@ -40,17 +42,19 @@ class NotificationsState {
 }
 
 class NotificationsNotifier extends StateNotifier<NotificationsState> {
-  NotificationsNotifier(this._service, this._router)
+  NotificationsNotifier(this._ref, this._service, this._router, this._api)
     : super(
         NotificationsState(
-          items: _initialNotifications(),
+          items: _api.useMockMode ? _initialNotifications() : const [],
           initialized: false,
           osPushReady: false,
         ),
       );
 
+  final Ref _ref;
   final PushNotificationService _service;
   final GoRouter _router;
+  final ApiClient _api;
   int _pushIdSeq = 1000;
 
   static List<AppNotification> _initialNotifications() {
@@ -115,15 +119,71 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
       onFcmTokenUpdated: (token) {
         if (!mounted) return;
         state = state.copyWith(fcmToken: token, fcmReady: true);
+        _ref.read(authProvider.notifier).registerDeviceFcmToken(token);
       },
     );
     if (!mounted) return;
+    final token = result.fcmToken ?? state.fcmToken;
     state = state.copyWith(
       initialized: true,
       osPushReady: result.localReady,
       fcmReady: result.fcmReady,
-      fcmToken: result.fcmToken ?? state.fcmToken,
+      fcmToken: token,
     );
+    if (token != null && token.isNotEmpty) {
+      await _ref.read(authProvider.notifier).registerDeviceFcmToken(token);
+    }
+    await syncFromBackend();
+  }
+
+  Future<void> syncFromBackend() async {
+    if (_api.useMockMode) return;
+    if (!_ref.read(authProvider).isAuthenticated) return;
+    try {
+      final res = await _api.get('/notifications');
+      final data = res['data'] as Map<String, dynamic>;
+      final rawList = data['notifications'];
+      if (rawList is! List) return;
+
+      final parsed = <AppNotification>[];
+      for (final item in rawList) {
+        if (item is Map<String, dynamic>) {
+          final paramsMap = <String, String>{};
+          if (item['params'] is Map) {
+            (item['params'] as Map).forEach((k, v) {
+              if (k != null && v != null) {
+                paramsMap[k.toString()] = v.toString();
+              }
+            });
+          }
+          parsed.add(
+            AppNotification(
+              id: (item['id'] ?? '').toString(),
+              title: (item['title'] ?? 'Notification').toString(),
+              body: (item['body'] ?? '').toString(),
+              category: PushNotificationService.parseCategory(
+                item['category']?.toString(),
+              ),
+              target: NotificationRouteTarget(
+                route: (item['route'] ?? '/home').toString(),
+                queryParams: paramsMap,
+                transactionId: item['txId']?.toString(),
+              ),
+              timestamp:
+                  DateTime.tryParse(
+                    item['timestamp']?.toString() ?? '',
+                  )?.toLocal() ??
+                  DateTime.now(),
+              isRead: item['isRead'] == true,
+            ),
+          );
+        }
+      }
+      if (!mounted) return;
+      state = state.copyWith(items: parsed);
+    } catch (_) {
+      // Keep current notifications on transient network error
+    }
   }
 
   /// Navigates cleanly to any validated [NotificationRouteTarget].
@@ -145,13 +205,36 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   }
 
   /// Records the notification inside the in-app inbox AND triggers a real
-  /// native Android/iOS push banner with the deep-link route payload.
+  /// native Android/iOS push banner (or live backend FCM push when signed in).
   Future<AppNotification> sendPushAndRecord({
     required String title,
     required String body,
     required NotificationCategory category,
     required NotificationRouteTarget target,
+    bool triggerRemoteBackendTest = false,
   }) async {
+    if (triggerRemoteBackendTest &&
+        !_api.useMockMode &&
+        _ref.read(authProvider).isAuthenticated) {
+      try {
+        await _api.post(
+          '/notifications/test-push',
+          body: {
+            'title': title,
+            'body': body,
+            'category': category.name,
+            'route': target.normalizedRoute,
+            if (target.queryParams.isNotEmpty) 'params': target.queryParams,
+            if (target.transactionId != null) 'txId': target.transactionId,
+          },
+        );
+        await syncFromBackend();
+        if (state.items.isNotEmpty) return state.items.first;
+      } catch (_) {
+        // Fall back to local push banner
+      }
+    }
+
     _pushIdSeq += 1;
     final item = AppNotification(
       id: 'notif_$_pushIdSeq',
@@ -186,12 +269,24 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
           .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
           .toList(),
     );
+    if (!_api.useMockMode &&
+        _ref.read(authProvider).isAuthenticated &&
+        !id.startsWith('notif_')) {
+      _api
+          .patch('/notifications/$id/read')
+          .catchError((_) => <String, dynamic>{});
+    }
   }
 
   void markAllRead() {
     state = state.copyWith(
       items: state.items.map((n) => n.copyWith(isRead: true)).toList(),
     );
+    if (!_api.useMockMode && _ref.read(authProvider).isAuthenticated) {
+      _api
+          .patch('/notifications/read-all')
+          .catchError((_) => <String, dynamic>{});
+    }
   }
 
   @override
@@ -208,7 +303,9 @@ final pushNotificationServiceProvider = Provider<PushNotificationService>(
 final notificationsProvider =
     StateNotifierProvider<NotificationsNotifier, NotificationsState>((ref) {
       return NotificationsNotifier(
+        ref,
         ref.read(pushNotificationServiceProvider),
         ref.read(appRouterProvider),
+        ref.read(apiClientProvider),
       );
     });

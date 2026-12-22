@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -26,6 +27,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
   final _amountController = TextEditingController(text: '500');
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
   int _selectedPreset = 500;
+  bool _submitting = false;
   DemoTransaction? _lastConfirmation;
 
   @override
@@ -58,47 +60,57 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
 
   Future<void> _submitPreviewAirtime() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
     final amount = int.tryParse(_amountController.text.trim()) ?? 0;
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
 
-    final authorized = await showTransactionPinSheet(
+    final authCred = await showTransactionAuthSheet(
       context: context,
       ref: ref,
       title: '${_selectedNetwork.label} Airtime Top-Up',
       recipient: phone,
       amountNgn: amount,
     );
-    if (!authorized || !mounted) return;
+    if (authCred == null || !mounted) return;
 
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoPurchase(
-          title: '${_selectedNetwork.label} Airtime Top-Up',
-          recipient: phone,
-          provider: _selectedNetwork.label,
-          amountNgn: amount,
-          category: TransactionCategory.airtime,
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .purchaseAirtime(
+            network: _selectedNetwork,
+            phone: phone,
+            amountNgn: amount,
+            authCred: authCred,
+          );
+
+      if (!mounted) return;
+      setState(() => _lastConfirmation = tx);
+
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
         );
+      }
 
-    setState(() => _lastConfirmation = tx);
-
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview recorded: ${_selectedNetwork.label} ${DynovasFormatters.ngn(amount)} airtime for $phone. ${ApiConfig.demoBannerMessage}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${tx.status}: ${_selectedNetwork.label} ${DynovasFormatters.ngn(amount)} airtime for $phone (${tx.reference}).',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override

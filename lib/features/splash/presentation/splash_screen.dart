@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/catalog_provider.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../home/providers/demo_wallet_provider.dart';
+import '../../notifications/providers/notifications_provider.dart';
 import '../../onboarding/providers/onboarding_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -66,6 +69,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         return;
       }
       final auth = ref.read(authProvider);
+      ref.read(catalogProvider.notifier).syncFromBackend();
+      if (auth.isAuthenticated) {
+        final fcmToken = ref.read(notificationsProvider).fcmToken;
+        if (fcmToken != null && fcmToken.isNotEmpty) {
+          ref.read(authProvider.notifier).registerDeviceFcmToken(fcmToken);
+        }
+        ref.read(demoWalletProvider.notifier).syncFromBackend();
+        ref.read(notificationsProvider.notifier).syncFromBackend();
+      }
       context.go(auth.isAuthenticated ? '/home' : '/login');
     });
   }

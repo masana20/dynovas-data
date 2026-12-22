@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dynovas_data/app.dart';
+import 'package:dynovas_data/core/data/mock_data.dart';
+import 'package:dynovas_data/core/network/api_client.dart';
+import 'package:dynovas_data/core/network/api_config.dart';
+import 'package:dynovas_data/core/network/token_storage.dart';
 import 'package:dynovas_data/core/utils/app_text_styles.dart';
 import 'package:dynovas_data/features/auth/providers/auth_provider.dart';
 import 'package:dynovas_data/features/auth/services/biometric_auth_service.dart';
@@ -84,6 +88,9 @@ Future<void> _enterPin(WidgetTester tester, String pin) async {
   await tester.pumpAndSettle();
 }
 
+ApiClient _mockApiClient() =>
+    ApiClient(tokenStorage: SecureTokenStorage(), useMockMode: true);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -100,6 +107,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          apiClientProvider.overrideWithValue(_mockApiClient()),
           biometricAuthServiceProvider.overrideWithValue(
             _FakeBiometricService(),
           ),
@@ -179,6 +187,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(
               _FakeBiometricService(),
             ),
@@ -238,14 +247,9 @@ void main() {
       expect(find.textContaining('Incorrect Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      // Auto-scrolled to top — demo confirmation banner appears cleanly
+      // Auto-scrolled to top — confirmation banner appears cleanly
       expect(find.textContaining('Preview Order Recorded'), findsOneWidget);
-      expect(
-        find.textContaining(
-          'Live transactions activate once server connection is enabled.',
-        ),
-        findsWidgets,
-      );
+      expect(find.textContaining(ApiConfig.demoBannerMessage), findsWidgets);
     },
   );
 
@@ -301,6 +305,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(
               _FakeBiometricService(),
             ),
@@ -389,6 +394,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(
               _FakeBiometricService(),
             ),
@@ -468,6 +474,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(
               _FakeBiometricService(),
             ),
@@ -531,6 +538,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
             pushNotificationServiceProvider.overrideWithValue(
               _FakePushNotificationService(),
@@ -668,6 +676,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(fakeBiometrics),
             pushNotificationServiceProvider.overrideWithValue(
               _FakePushNotificationService(),
@@ -756,6 +765,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(_mockApiClient()),
             biometricAuthServiceProvider.overrideWithValue(
               _FakeBiometricService(),
             ),
@@ -783,4 +793,45 @@ void main() {
       expect(find.text('DYN-20261220-001'), findsOneWidget);
     },
   );
+
+  test('Live API JSON mappers parse AuthUser and DemoTransaction cleanly', () {
+    final user = AuthUser.fromApiJson({
+      'id': '6b2a645816ca081d8ab787a6',
+      'fullName': 'Muhammad Sani Yusif',
+      'username': 'alhajine20',
+      'email': 'alhajine20@gmail.com',
+      'phone': '09018980920',
+      'referralCode': 'DYN-ALHAC8KT',
+      'virtualAccounts': [
+        {
+          'id': 'va_moniepoint',
+          'bankName': 'Moniepoint MFB',
+          'shortCode': 'MNP',
+          'accountNumber': '8048624818',
+          'accountName': 'Dynovas / Muhammad Sani Yusif',
+          'feeNote': '₦50 flat settlement fee',
+        },
+      ],
+    });
+    expect(user.firstName, equals('Muhammad'));
+    expect(user.referralCode, equals('DYN-ALHAC8KT'));
+    expect(user.virtualAccounts.length, equals(1));
+    expect(user.virtualAccounts.first.accountNumber, equals('8048624818'));
+
+    final tx = DemoTransaction.fromApiJson({
+      'id': 'tx_live_1',
+      'title': 'KEDCO Prepaid Electricity',
+      'recipient': 'Meter 45012398761',
+      'provider': 'KEDCO',
+      'amountNgn': 2000,
+      'category': 'electricity',
+      'status': 'Successful',
+      'reference': 'DYN-ELECTRICITY-20261222-ABCD1234',
+      'timestamp': '2026-12-22T12:00:00.000Z',
+      'meta': {'token': '1234-5678-9012-3456-7890'},
+    });
+    expect(tx.category, equals(TransactionCategory.electricity));
+    expect(tx.amountNgn, equals(2000));
+    expect(tx.meta['token'], equals('1234-5678-9012-3456-7890'));
+  });
 }

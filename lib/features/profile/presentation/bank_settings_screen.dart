@@ -1,37 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
+import '../../../shared/widgets/transaction_pin_sheet.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../home/providers/demo_wallet_provider.dart';
 
-class BankSettingsScreen extends StatefulWidget {
+class BankSettingsScreen extends ConsumerStatefulWidget {
   const BankSettingsScreen({super.key});
 
   @override
-  State<BankSettingsScreen> createState() => _BankSettingsScreenState();
+  ConsumerState<BankSettingsScreen> createState() => _BankSettingsScreenState();
 }
 
-class _BankSettingsScreenState extends State<BankSettingsScreen> {
+class _BankSettingsScreenState extends ConsumerState<BankSettingsScreen> {
   final _acctCtrl = TextEditingController();
   String _selectedPayoutBank = 'OPay';
   String? _savedBankAccount;
+  bool _saving = false;
 
-  static const List<String> _nigerianBanks = [
-    'OPay',
-    'Moniepoint MFB',
-    'PalmPay',
-    'GTBank',
-    'Access Bank',
-    'Zenith Bank',
-    'First Bank',
-    'UBA',
-    'Kuda Bank',
-    'Fidelity Bank',
-    'Sterling Bank',
-    'Wema Bank',
-  ];
+  static const Map<String, String> _nigerianBanks = {
+    'OPay': '999992',
+    'Moniepoint MFB': '50515',
+    'PalmPay': '999991',
+    'GTBank': '058',
+    'Access Bank': '044',
+    'Zenith Bank': '057',
+    'First Bank': '011',
+    'UBA': '033',
+    'Kuda Bank': '50211',
+    'Fidelity Bank': '070',
+    'Sterling Bank': '232',
+    'Wema Bank': '035',
+  };
 
   @override
   void dispose() {
@@ -39,7 +44,7 @@ class _BankSettingsScreenState extends State<BankSettingsScreen> {
     super.dispose();
   }
 
-  void _savePayoutBank() {
+  Future<void> _savePayoutBank() async {
     final num = _acctCtrl.text.trim();
     if (num.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -50,18 +55,76 @@ class _BankSettingsScreenState extends State<BankSettingsScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+
+    final api = ref.read(apiClientProvider);
+    if (!api.useMockMode) {
+      final cred = await showTransactionAuthSheet(
+        context: context,
+        ref: ref,
+        title: 'Save Settlement Bank',
+        recipient: '$_selectedPayoutBank • $num',
+        amountNgn: 0,
+      );
+      if (cred == null || !mounted) return;
+      if (cred.pin == null || cred.pin!.length != 4) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Enter your 4-digit Transaction PIN to update settlement bank details.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      setState(() => _saving = true);
+      try {
+        final userName =
+            ref.read(authProvider).user?.fullName ?? 'Dynovas Account Holder';
+        await api.patch(
+          '/users/me/bank-settings',
+          body: {
+            'bankCode': _nigerianBanks[_selectedPayoutBank] ?? '000',
+            'bankName': _selectedPayoutBank,
+            'accountNumber': num,
+            'accountName': userName,
+            'transactionPin': cred.pin,
+          },
+        );
+        if (!mounted) return;
+        setState(() => _savedBankAccount = '$_selectedPayoutBank • $num');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Settlement bank saved ($_selectedPayoutBank • $num).',
+            ),
+          ),
+        );
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
+
     setState(() => _savedBankAccount = '$_selectedPayoutBank • $num');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Saved settlement account ($_selectedPayoutBank • $num) in preview mode.',
-        ),
+        content: Text('Settlement bank saved ($_selectedPayoutBank • $num).'),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final virtualAccounts = ref
+        .watch(demoWalletProvider)
+        .effectiveVirtualAccounts;
+
     return Scaffold(
       backgroundColor: AppColors.pureWhite,
       appBar: AppBar(title: const Text('Bank Settings')),
@@ -84,7 +147,7 @@ class _BankSettingsScreenState extends State<BankSettingsScreen> {
               style: AppTextStyles.bodySmall(context),
             ),
             SizedBox(height: context.rs(12)),
-            ...MockData.virtualAccounts.map((va) {
+            ...virtualAccounts.map((va) {
               return Container(
                 margin: EdgeInsets.only(bottom: context.rs(10)),
                 padding: EdgeInsets.all(context.rs(14)),
@@ -198,7 +261,7 @@ class _BankSettingsScreenState extends State<BankSettingsScreen> {
               prefixIcon: Icons.account_balance_outlined,
               enableSearch: true,
               searchHint: 'Search bank (e.g. OPay, GTBank)...',
-              options: _nigerianBanks
+              options: _nigerianBanks.keys
                   .map((b) => BottomSheetOption<String>(value: b, title: b))
                   .toList(),
               onChanged: (b) => setState(() => _selectedPayoutBank = b),
@@ -222,14 +285,14 @@ class _BankSettingsScreenState extends State<BankSettingsScreen> {
             ),
             SizedBox(height: context.rs(16)),
             FilledButton(
-              onPressed: _savePayoutBank,
+              onPressed: _saving ? null : _savePayoutBank,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.ctaCopper,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text('Save Bank Details'),
+              child: Text(_saving ? 'Saving...' : 'Save Bank Details'),
             ),
           ],
         ),

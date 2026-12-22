@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/catalog_provider.dart';
 import '../../../core/data/mock_data.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
@@ -38,6 +40,7 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
   String? _selectedPlanId;
   String? _verifiedCustomerName;
   String? _verifiedCardNumber;
+  bool _submitting = false;
   DemoTransaction? _lastConfirmation;
 
   @override
@@ -45,6 +48,9 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
     super.initState();
     _selectedProvider = CableProvider.fromQuery(widget.initialProvider);
     _selectFirstPlanFor(_selectedProvider);
+    Future.microtask(
+      () => ref.read(catalogProvider.notifier).syncFromBackend(),
+    );
   }
 
   @override
@@ -55,7 +61,9 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
     super.dispose();
   }
 
-  List<UtilityPlan> get _plansForProvider => MockData.cablePlans
+  List<UtilityPlan> get _plansForProvider => ref
+      .read(catalogProvider)
+      .cablePlans
       .where((p) => p.cableProvider == _selectedProvider)
       .toList();
 
@@ -69,11 +77,14 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
   }
 
   void _selectFirstPlanFor(CableProvider provider) {
-    final plans = MockData.cablePlans.where((p) => p.cableProvider == provider);
+    final plans = ref
+        .read(catalogProvider)
+        .cablePlans
+        .where((p) => p.cableProvider == provider);
     _selectedPlanId = plans.isNotEmpty ? plans.first.id : null;
   }
 
-  void _verifySmartcard() {
+  Future<void> _verifySmartcard() async {
     FocusScope.of(context).unfocus();
     final card = _cardController.text.trim();
     if (card.length < 10) {
@@ -87,65 +98,88 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
       return;
     }
 
-    // Preview validation mirroring BankAura `/api/validateiuc` response
-    setState(() {
-      _verifiedCardNumber = card;
-      _verifiedCustomerName =
-          'Dynovas Preview Subscriber (${_selectedProvider.label})';
-    });
+    try {
+      final info = await ref
+          .read(demoWalletProvider.notifier)
+          .verifyCable(provider: _selectedProvider, smartcardNumber: card);
+      if (!mounted) return;
+      setState(() {
+        _verifiedCardNumber = card;
+        _verifiedCustomerName = info.customerName;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _submitCableOrder() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) return;
+    if (_submitting || !_formKey.currentState!.validate()) return;
     final plan = _selectedPlan;
     if (plan == null) return;
 
     final card = _cardController.text.trim();
     if (_verifiedCardNumber != card) {
-      _verifySmartcard();
+      await _verifySmartcard();
+      if (!mounted) return;
     }
 
-    final authorized = await showTransactionPinSheet(
+    final authCred = await showTransactionAuthSheet(
       context: context,
       ref: ref,
       title: plan.name,
       recipient: '${_selectedProvider.label} • $card',
       amountNgn: plan.priceNgn,
     );
-    if (!authorized || !mounted) return;
+    if (authCred == null || !mounted) return;
 
-    final tx = ref
-        .read(demoWalletProvider.notifier)
-        .recordDemoPurchase(
-          title: plan.name,
-          recipient: '${_selectedProvider.label} • $card',
-          provider: _selectedProvider.label,
-          amountNgn: plan.priceNgn,
-          category: TransactionCategory.cable,
+    final phone = DynovasFormatters.normalizePhone(_phoneController.text);
+    setState(() => _submitting = true);
+    try {
+      final tx = await ref
+          .read(demoWalletProvider.notifier)
+          .purchaseCable(
+            plan: plan,
+            smartcardNumber: card,
+            customerPhone: phone,
+            customerName: _verifiedCustomerName,
+            authCred: authCred,
+          );
+
+      if (!mounted) return;
+      setState(() => _lastConfirmation = tx);
+
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
         );
+      }
 
-    setState(() => _lastConfirmation = tx);
-
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Preview recorded: ${plan.name} for $card. ${ApiConfig.demoBannerMessage}',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${tx.status}: ${plan.name} for $card (${tx.reference}).',
+          ),
         ),
-      ),
-    );
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(catalogProvider);
     final plans = _plansForProvider;
     final selectedPlan = _selectedPlan;
     final wallet = ref.watch(demoWalletProvider);

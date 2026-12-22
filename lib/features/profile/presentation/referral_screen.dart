@@ -109,7 +109,9 @@ class ReferralScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
-    final code = _referralCodeFor(user?.username);
+    final code = (user?.referralCode != null && user!.referralCode!.isNotEmpty)
+        ? user.referralCode!
+        : _referralCodeFor(user?.username);
 
     return Scaffold(
       backgroundColor: AppColors.pureWhite,

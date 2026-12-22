@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../../core/network/api_config.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Non-intrusive preview banner shown across preview screens while [ApiConfig.kUseMockData] is active.
+/// Non-intrusive banner shown across screens:
+/// - In live API mode (`ApiConfig.kUseMockData == false`), info banners are hidden
+///   so the app stays clean and production-grade, while confirmation banners
+///   (`isConfirmation: true`) remain visible after transactions succeed.
 class DemoModeBanner extends StatelessWidget {
   const DemoModeBanner({
     super.key,
@@ -18,38 +21,33 @@ class DemoModeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!ApiConfig.kUseMockData && !isConfirmation) {
+    if (!isConfirmation && !ApiConfig.kUseMockData) {
       return const SizedBox.shrink();
     }
 
-    final Color bg = isConfirmation
-        ? const Color(0xFFE7F4E4)
-        : AppColors.warmCream;
-    final Color border = isConfirmation
-        ? AppColors.success.withValues(alpha: 0.45)
-        : AppColors.ctaCopper.withValues(alpha: 0.30);
-    final Color iconColor = isConfirmation
+    final bgColor = isConfirmation ? AppColors.successBg : AppColors.warmCream;
+    final borderColor = isConfirmation
+        ? AppColors.success.withValues(alpha: 0.32)
+        : AppColors.warmBorder;
+    final iconColor = isConfirmation
         ? AppColors.success
         : AppColors.richMahogany;
+    final icon = isConfirmation
+        ? Icons.check_circle_rounded
+        : Icons.info_outline_rounded;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: bg,
+        color: bgColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            isConfirmation
-                ? Icons.check_circle_rounded
-                : Icons.info_outline_rounded,
-            color: iconColor,
-            size: 20,
-          ),
+          Icon(icon, color: iconColor, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -57,14 +55,17 @@ class DemoModeBanner extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: AppTextStyles.labelLarge(context, color: iconColor),
+                  style: AppTextStyles.titleSmall(
+                    context,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   message,
                   style: AppTextStyles.bodySmall(
                     context,
-                    color: AppColors.textPrimary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
