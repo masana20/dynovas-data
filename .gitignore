@@ -39,6 +39,9 @@ app.*.map.json
 
 # Secrets & signing keys (NEVER commit)
 android/key.properties
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+lib/firebase_options.dart
 **/*.jks
 **/*.keystore
 **/*.p12

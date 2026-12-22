@@ -28,6 +28,11 @@
 		<false/>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Dynovas Data uses Face ID and Touch ID to securely sign you in and protect your wallet.</string>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>fetch</string>
+			<string>remote-notification</string>
+		</array>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>UIApplicationSceneManifest</key>

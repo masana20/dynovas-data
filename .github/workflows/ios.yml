@@ -175,6 +175,18 @@ jobs:
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "Installed validated Provisioning Profile: '${PROFILE_NAME}' (${PROFILE_UUID})"
 
+      - name: Install Firebase iOS Config
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]; then
+            echo "::error::Missing GOOGLE_SERVICE_INFO_PLIST_BASE64 secret."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          echo "Installed ios/Runner/GoogleService-Info.plist from CI secret."
+
       - name: Prepare iOS Config & CocoaPods
         run: |
           flutter build ios --config-only --release --no-codesign
@@ -237,6 +249,7 @@ jobs:
             echo "DTSDKName: $(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$ARCHIVE_APP_DIR/Info.plist" 2>/dev/null || true)"
             echo "DTXcode: $(/usr/libexec/PlistBuddy -c 'Print :DTXcode' "$ARCHIVE_APP_DIR/Info.plist" 2>/dev/null || true)"
             test -f "$ARCHIVE_APP_DIR/PrivacyInfo.xcprivacy" && echo "Verified PrivacyInfo.xcprivacy bundled in Runner.app"
+            test -f "$ARCHIVE_APP_DIR/GoogleService-Info.plist" && echo "Verified GoogleService-Info.plist bundled in Runner.app"
           fi
 
       - name: Upload Signed IPA Artifact

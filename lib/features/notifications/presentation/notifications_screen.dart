@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -221,7 +222,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Clean Filter Bar (All / Unread)
+            // Clean Filter Bar (All / Unread / FCM Token)
             Padding(
               padding: EdgeInsets.fromLTRB(
                 context.rs(16),
@@ -229,20 +230,68 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 context.rs(16),
                 context.rs(10),
               ),
-              child: Row(
-                children: [
-                  _FilterPill(
-                    label: 'All (${state.items.length})',
-                    active: !_unreadOnly,
-                    onTap: () => setState(() => _unreadOnly = false),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterPill(
-                    label: 'Unread (${state.unreadCount})',
-                    active: _unreadOnly,
-                    onTap: () => setState(() => _unreadOnly = true),
-                  ),
-                ],
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _FilterPill(
+                      label: 'All (${state.items.length})',
+                      active: !_unreadOnly,
+                      onTap: () => setState(() => _unreadOnly = false),
+                    ),
+                    _FilterPill(
+                      label: 'Unread (${state.unreadCount})',
+                      active: _unreadOnly,
+                      onTap: () => setState(() => _unreadOnly = true),
+                    ),
+                    if (state.fcmToken != null && state.fcmToken!.isNotEmpty)
+                      InkWell(
+                        key: const Key('copy_fcm_token_btn'),
+                        borderRadius: BorderRadius.circular(99),
+                        onTap: () {
+                          Clipboard.setData(
+                            ClipboardData(text: state.fcmToken!),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Device FCM token copied.'),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.softCopperTint,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.cloud_done_outlined,
+                                size: 13,
+                                color: AppColors.ctaCopper,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'FCM Token',
+                                style: AppTextStyles.labelSmall(
+                                  context,
+                                  color: AppColors.ctaCopper,
+                                ).copyWith(fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1, color: AppColors.hairlineBorder),

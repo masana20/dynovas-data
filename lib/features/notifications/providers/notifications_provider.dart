@@ -10,11 +10,15 @@ class NotificationsState {
     required this.items,
     required this.initialized,
     required this.osPushReady,
+    this.fcmReady = false,
+    this.fcmToken,
   });
 
   final List<AppNotification> items;
   final bool initialized;
   final bool osPushReady;
+  final bool fcmReady;
+  final String? fcmToken;
 
   int get unreadCount => items.where((n) => !n.isRead).length;
 
@@ -22,11 +26,15 @@ class NotificationsState {
     List<AppNotification>? items,
     bool? initialized,
     bool? osPushReady,
+    bool? fcmReady,
+    String? fcmToken,
   }) {
     return NotificationsState(
       items: items ?? this.items,
       initialized: initialized ?? this.initialized,
       osPushReady: osPushReady ?? this.osPushReady,
+      fcmReady: fcmReady ?? this.fcmReady,
+      fcmToken: fcmToken ?? this.fcmToken,
     );
   }
 }
@@ -94,10 +102,28 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
   Future<void> initialize() async {
     if (state.initialized) return;
-    final ready = await _service.initialize(
+    final result = await _service.initialize(
       onNotificationTap: handleRawPayloadTap,
+      onForegroundRemoteMessage: (event) {
+        sendPushAndRecord(
+          title: event.title,
+          body: event.body,
+          category: event.category,
+          target: event.target,
+        );
+      },
+      onFcmTokenUpdated: (token) {
+        if (!mounted) return;
+        state = state.copyWith(fcmToken: token, fcmReady: true);
+      },
     );
-    state = state.copyWith(initialized: true, osPushReady: ready);
+    if (!mounted) return;
+    state = state.copyWith(
+      initialized: true,
+      osPushReady: result.localReady,
+      fcmReady: result.fcmReady,
+      fcmToken: result.fcmToken ?? state.fcmToken,
+    );
   }
 
   /// Navigates cleanly to any validated [NotificationRouteTarget].
@@ -166,6 +192,12 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     state = state.copyWith(
       items: state.items.map((n) => n.copyWith(isRead: true)).toList(),
     );
+  }
+
+  @override
+  void dispose() {
+    _service.dispose();
+    super.dispose();
   }
 }
 

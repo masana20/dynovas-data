@@ -16,11 +16,17 @@ class _FakePushNotificationService extends PushNotificationService {
   final List<NotificationRouteTarget> sentTargets = [];
 
   @override
-  Future<bool> initialize({
+  Future<PushInitResult> initialize({
     required void Function(String? payload) onNotificationTap,
+    void Function(RemotePushEvent event)? onForegroundRemoteMessage,
+    void Function(String token)? onFcmTokenUpdated,
   }) async {
     onTap = onNotificationTap;
-    return true;
+    return const PushInitResult(
+      localReady: true,
+      fcmReady: true,
+      fcmToken: 'fake_fcm_token_test_1234',
+    );
   }
 
   @override
