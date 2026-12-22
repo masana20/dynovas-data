@@ -59,7 +59,7 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
       amountNgn: amountNgn,
       category: category,
       timestamp: now,
-      status: 'Preview',
+      status: 'Successful',
       reference:
           'DYN-DEMO-${now.millisecondsSinceEpoch.toString().substring(7)}',
     );
@@ -86,7 +86,7 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
       amountNgn: amountNgn,
       category: TransactionCategory.funding,
       timestamp: now,
-      status: 'Preview',
+      status: 'Successful',
       reference:
           'DYN-FUND-${now.millisecondsSinceEpoch.toString().substring(7)}',
     );

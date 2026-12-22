@@ -4,18 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Responsive typography utilities for consistent, overflow-safe text across
-/// compact (320px), standard (375–390px), and large (430px+) mobile screens.
+/// Calibrated responsive typography scale for clean, refined mobile fintech UI
+/// across compact (320px), standard (375–390px), and large (430px+) screens.
 class AppTextStyles {
   AppTextStyles._();
 
-  /// Base design width used to compute responsive font scale.
   static const double _baseDesignWidth = 375.0;
-
-  /// Safe responsive scale bounds so text stays readable on small phones
-  /// without growing excessively on large phones or tablets.
-  static const double _minWidthScale = 0.86;
-  static const double _maxWidthScale = 1.18;
+  static const double _minWidthScale = 0.88;
+  static const double _maxWidthScale = 1.12;
 
   /// Returns a clamped width-based scale factor for the current viewport.
   static double widthScale(BuildContext context) {
@@ -30,24 +26,24 @@ class AppTextStyles {
     return math.max(10.0, double.parse(scaled.toStringAsFixed(2)));
   }
 
-  /// Clamps the system accessibility [TextScaler] to prevent layout breakage
-  /// while still honoring user font-size preferences.
+  /// Clamps system accessibility [TextScaler] to prevent layout breakage
+  /// while honoring user font-size preferences.
   static TextScaler clampedTextScaler(BuildContext context) {
     return MediaQuery.textScalerOf(
       context,
-    ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.30);
+    ).clamp(minScaleFactor: 0.85, maxScaleFactor: 1.25);
   }
 
-  // ── Display & Hero ────────────────────────────────────────────────────────
+  // ── Display & Wallet Balance ──────────────────────────────────────────────
 
   static TextStyle display(
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 30),
-    fontWeight: FontWeight.w800,
-    height: 1.15,
-    letterSpacing: -0.6,
+    fontSize: sp(context, 26),
+    fontWeight: FontWeight.w700,
+    height: 1.18,
+    letterSpacing: -0.45,
     color: color,
   );
 
@@ -55,24 +51,24 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.pureWhite,
   }) => TextStyle(
-    fontSize: sp(context, 28),
-    fontWeight: FontWeight.w800,
+    fontSize: sp(context, 22),
+    fontWeight: FontWeight.w700,
     height: 1.15,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
     fontFeatures: const [FontFeature.tabularFigures()],
     color: color,
   );
 
-  // ── Headlines ─────────────────────────────────────────────────────────────
+  // ── Page & Section Headlines ──────────────────────────────────────────────
 
   static TextStyle headlineLarge(
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 24),
-    fontWeight: FontWeight.w800,
-    height: 1.22,
-    letterSpacing: -0.35,
+    fontSize: sp(context, 22),
+    fontWeight: FontWeight.w700,
+    height: 1.24,
+    letterSpacing: -0.3,
     color: color,
   );
 
@@ -81,7 +77,7 @@ class AppTextStyles {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
     fontSize: sp(context, 20),
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w600,
     height: 1.25,
     letterSpacing: -0.25,
     color: color,
@@ -91,22 +87,23 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 18),
-    fontWeight: FontWeight.w700,
+    fontSize: sp(context, 17),
+    fontWeight: FontWeight.w600,
     height: 1.28,
     letterSpacing: -0.2,
     color: color,
   );
 
-  // ── Section & Card Titles ─────────────────────────────────────────────────
+  // ── Section & Row Titles ──────────────────────────────────────────────────
 
   static TextStyle titleLarge(
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 16.5),
-    fontWeight: FontWeight.w800,
+    fontSize: sp(context, 15.5),
+    fontWeight: FontWeight.w600,
     height: 1.3,
+    letterSpacing: -0.15,
     color: color,
   );
 
@@ -114,8 +111,8 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 15),
-    fontWeight: FontWeight.w700,
+    fontSize: sp(context, 14.5),
+    fontWeight: FontWeight.w600,
     height: 1.32,
     color: color,
   );
@@ -124,8 +121,8 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 14),
-    fontWeight: FontWeight.w700,
+    fontSize: sp(context, 13.5),
+    fontWeight: FontWeight.w500,
     height: 1.32,
     color: color,
   );
@@ -136,9 +133,9 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 15),
-    fontWeight: FontWeight.w500,
-    height: 1.5,
+    fontSize: sp(context, 14.5),
+    fontWeight: FontWeight.w400,
+    height: 1.48,
     color: color,
   );
 
@@ -146,9 +143,9 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textSecondary,
   }) => TextStyle(
-    fontSize: sp(context, 14),
+    fontSize: sp(context, 13.5),
     fontWeight: FontWeight.w400,
-    height: 1.48,
+    height: 1.46,
     color: color,
   );
 
@@ -156,22 +153,22 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textSecondary,
   }) => TextStyle(
-    fontSize: sp(context, 12.5),
+    fontSize: sp(context, 12),
     fontWeight: FontWeight.w400,
-    height: 1.42,
+    height: 1.4,
     color: color,
   );
 
-  // ── Labels, Buttons, Chips & Captions ─────────────────────────────────────
+  // ── Labels, Buttons, Captions & Amounts ───────────────────────────────────
 
   static TextStyle button(
     BuildContext context, {
     Color color = AppColors.pureWhite,
   }) => TextStyle(
-    fontSize: sp(context, 15),
-    fontWeight: FontWeight.w700,
+    fontSize: sp(context, 14.5),
+    fontWeight: FontWeight.w600,
     height: 1.2,
-    letterSpacing: 0.1,
+    letterSpacing: 0.05,
     color: color,
   );
 
@@ -179,8 +176,8 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.textPrimary,
   }) => TextStyle(
-    fontSize: sp(context, 13.5),
-    fontWeight: FontWeight.w700,
+    fontSize: sp(context, 13),
+    fontWeight: FontWeight.w600,
     height: 1.25,
     color: color,
   );
@@ -190,7 +187,7 @@ class AppTextStyles {
     Color color = AppColors.textSecondary,
   }) => TextStyle(
     fontSize: sp(context, 12),
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w500,
     height: 1.25,
     color: color,
   );
@@ -200,9 +197,8 @@ class AppTextStyles {
     Color color = AppColors.textSecondary,
   }) => TextStyle(
     fontSize: sp(context, 11),
-    fontWeight: FontWeight.w600,
-    height: 1.2,
-    letterSpacing: 0.2,
+    fontWeight: FontWeight.w400,
+    height: 1.22,
     color: color,
   );
 
@@ -210,20 +206,20 @@ class AppTextStyles {
     BuildContext context, {
     Color color = AppColors.richMahogany,
   }) => TextStyle(
-    fontSize: sp(context, 10.5),
-    fontWeight: FontWeight.w800,
+    fontSize: sp(context, 10),
+    fontWeight: FontWeight.w600,
     height: 1.15,
-    letterSpacing: 0.4,
+    letterSpacing: 0.25,
     color: color,
   );
 
   static TextStyle price(
     BuildContext context, {
-    Color color = AppColors.richMahogany,
+    Color color = AppColors.textPrimary,
     double baseSize = 14.5,
   }) => TextStyle(
     fontSize: sp(context, baseSize),
-    fontWeight: FontWeight.w800,
+    fontWeight: FontWeight.w700,
     height: 1.2,
     fontFeatures: const [FontFeature.tabularFigures()],
     color: color,
@@ -232,80 +228,79 @@ class AppTextStyles {
   /// Base Material 3 [TextTheme] used in [AppTheme].
   static TextTheme get baseTextTheme => const TextTheme(
     displayLarge: TextStyle(
-      fontSize: 30,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.6,
+      fontSize: 26,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.45,
       color: AppColors.textPrimary,
     ),
     headlineLarge: TextStyle(
-      fontSize: 24,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.35,
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.3,
       color: AppColors.textPrimary,
     ),
     headlineMedium: TextStyle(
       fontSize: 20,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       letterSpacing: -0.25,
       color: AppColors.textPrimary,
     ),
     headlineSmall: TextStyle(
-      fontSize: 18,
-      fontWeight: FontWeight.w700,
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     ),
     titleLarge: TextStyle(
-      fontSize: 16.5,
-      fontWeight: FontWeight.w800,
+      fontSize: 15.5,
+      fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     ),
     titleMedium: TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w700,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     ),
     titleSmall: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w700,
+      fontSize: 13.5,
+      fontWeight: FontWeight.w500,
       color: AppColors.textPrimary,
     ),
     bodyLarge: TextStyle(
-      fontSize: 15,
-      fontWeight: FontWeight.w500,
-      height: 1.5,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w400,
+      height: 1.48,
       color: AppColors.textPrimary,
     ),
     bodyMedium: TextStyle(
-      fontSize: 14,
+      fontSize: 13.5,
       fontWeight: FontWeight.w400,
-      height: 1.48,
+      height: 1.46,
       color: AppColors.textSecondary,
     ),
     bodySmall: TextStyle(
-      fontSize: 12.5,
+      fontSize: 12,
       fontWeight: FontWeight.w400,
-      height: 1.42,
+      height: 1.4,
       color: AppColors.textSecondary,
     ),
     labelLarge: TextStyle(
-      fontSize: 14,
-      fontWeight: FontWeight.w700,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     ),
     labelMedium: TextStyle(
       fontSize: 12,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: AppColors.textSecondary,
     ),
     labelSmall: TextStyle(
       fontSize: 11,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w400,
       color: AppColors.textSecondary,
     ),
   );
 }
 
-/// Convenient shorthand extensions on [BuildContext] for responsive typography.
 extension ResponsiveTextContext on BuildContext {
   double sp(double baseSize) => AppTextStyles.sp(this, baseSize);
   double get textWidthScale => AppTextStyles.widthScale(this);

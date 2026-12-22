@@ -10,7 +10,7 @@ class AppSpacing {
   static double scale(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     if (width <= 0) return 1.0;
-    return (width / _baseWidth).clamp(0.86, 1.15);
+    return (width / _baseWidth).clamp(0.88, 1.12);
   }
 
   static double s(BuildContext context, double value) => value * scale(context);
@@ -25,20 +25,20 @@ class AppSpacing {
 
   // Page padding
   static EdgeInsets pageHorizontal(BuildContext context) =>
-      EdgeInsets.symmetric(horizontal: s(context, 18));
+      EdgeInsets.symmetric(horizontal: s(context, 16));
 
   static EdgeInsets pageAll(BuildContext context) => EdgeInsets.fromLTRB(
-    s(context, 18),
-    s(context, 12),
-    s(context, 18),
+    s(context, 16),
+    s(context, 10),
+    s(context, 16),
     s(context, 24),
   );
 
-  // Corner radii
-  static const double radiusSm = 10;
-  static const double radiusMd = 14;
-  static const double radiusLg = 18;
-  static const double radiusXl = 22;
+  // Refined Corner Radii
+  static const double radiusSm = 8;
+  static const double radiusMd = 10;
+  static const double radiusLg = 12;
+  static const double radiusXl = 16;
   static const double radiusPill = 999;
 
   // Responsive Grid Helpers

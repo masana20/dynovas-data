@@ -177,15 +177,8 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
               width: double.infinity,
               padding: EdgeInsets.all(context.rs(18)),
               decoration: BoxDecoration(
-                gradient: AppColors.heroGradient,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.darkChocolate.withValues(alpha: 0.2),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                gradient: AppColors.walletGradient,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
@@ -656,38 +649,23 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
             Text('Recent Deposits', style: AppTextStyles.titleLarge(context)),
             SizedBox(height: context.rs(8)),
             if (recentFunding.isEmpty)
-              Card(
-                child: Padding(
-                  padding: EdgeInsets.all(context.rs(16)),
-                  child: Text(
-                    'No preview deposits recorded yet.',
-                    style: AppTextStyles.bodySmall(context),
-                  ),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: context.rs(12)),
+                child: Text(
+                  'No preview deposits recorded yet.',
+                  style: AppTextStyles.bodySmall(context),
                 ),
               )
             else
-              Card(
-                child: Column(
-                  children: recentFunding.asMap().entries.map((entry) {
-                    final idx = entry.key;
-                    final tx = entry.value;
-                    return Column(
-                      children: [
-                        TransactionListTile(
-                          transaction: tx,
-                          onTap: () => showTransactionReceiptSheet(context, tx),
-                        ),
-                        if (idx < recentFunding.length - 1)
-                          const Divider(
-                            height: 1,
-                            indent: 68,
-                            endIndent: 16,
-                            color: AppColors.warmBorder,
-                          ),
-                      ],
-                    );
-                  }).toList(),
-                ),
+              Column(
+                children: recentFunding
+                    .map(
+                      (tx) => TransactionListTile(
+                        transaction: tx,
+                        onTap: () => showTransactionReceiptSheet(context, tx),
+                      ),
+                    )
+                    .toList(),
               ),
           ],
         ),

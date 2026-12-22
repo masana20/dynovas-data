@@ -6,12 +6,83 @@ import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../history/presentation/history_screen.dart';
 import '../providers/demo_wallet_provider.dart';
 
-class HomeScreen extends ConsumerWidget {
+class _PromoSlide {
+  const _PromoSlide({
+    required this.headline,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.route,
+    required this.icon,
+    required this.colors,
+  });
+
+  final String headline;
+  final String subtitle;
+  final String ctaLabel;
+  final String route;
+  final IconData icon;
+  final List<Color> colors;
+}
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _promoController = PageController();
+  int _promoIndex = 0;
+
+  static const List<_PromoSlide> _promos = [
+    _PromoSlide(
+      headline: 'INSTANT DATA &\nAIRTIME TOP-UP.',
+      subtitle: 'MTN • Airtel • Glo • 9mobile',
+      ctaLabel: 'Buy Data Now',
+      route: '/buy-data',
+      icon: Icons.wifi_tethering_rounded,
+      colors: [Color(0xFF250D01), Color(0xFF762B01)],
+    ),
+    _PromoSlide(
+      headline: 'PAY NEPA & CABLE\nIN SECONDS.',
+      subtitle: 'All 11 DisCos • DStv • GOtv • StarTimes',
+      ctaLabel: 'Pay Bills Now',
+      route: '/electricity',
+      icon: Icons.bolt_rounded,
+      colors: [Color(0xFF491903), Color(0xFF913D05)],
+    ),
+    _PromoSlide(
+      headline: 'EXAM RESULT\nCHECKER PINS.',
+      subtitle: 'WAEC • NECO • NABTEB • JAMB',
+      ctaLabel: 'Get Exam PIN',
+      route: '/exam-pin',
+      icon: Icons.school_rounded,
+      colors: [Color(0xFF331202), Color(0xFFA34B12)],
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _promoController.dispose();
+    super.dispose();
+  }
+
+  String _initialsFor(String? fullName) {
+    final cleaned = (fullName ?? '').trim();
+    if (cleaned.isEmpty) return 'DD';
+    final parts = cleaned.split(RegExp(r'\s+'));
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
+    }
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
 
   void _showNotificationsSheet(BuildContext context) {
     showModalBottomSheet<void>(
@@ -19,7 +90,7 @@ class HomeScreen extends ConsumerWidget {
       showDragHandle: true,
       backgroundColor: AppColors.pureWhite,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetCtx) {
         return SafeArea(
@@ -33,26 +104,47 @@ class HomeScreen extends ConsumerWidget {
                   'Notifications',
                   style: AppTextStyles.headlineSmall(context),
                 ),
-                const SizedBox(height: 12),
-                Card(
-                  color: AppColors.warmCream,
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: AppColors.richMahogany,
-                      child: Icon(
-                        Icons.campaign_rounded,
-                        color: Colors.white,
-                        size: 20,
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.warmCream,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          color: AppColors.softCopperTint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.notifications_active_outlined,
+                          color: AppColors.richMahogany,
+                          size: 20,
+                        ),
                       ),
-                    ),
-                    title: Text(
-                      'Welcome to Dynovas Data Preview',
-                      style: AppTextStyles.titleSmall(context),
-                    ),
-                    subtitle: Text(
-                      'Explore instant data, airtime, and utility payment flows offline. ${ApiConfig.demoBannerMessage}',
-                      style: AppTextStyles.bodySmall(context),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Welcome to Dynovas Data',
+                              style: AppTextStyles.titleSmall(context),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Explore instant data, airtime, cable TV, electricity & exam PIN flows. ${ApiConfig.demoBannerMessage}',
+                              style: AppTextStyles.bodySmall(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -69,516 +161,594 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
-    final recentTx = wallet.transactions.take(3).toList();
+    final auth = ref.watch(authProvider);
+    final displayName = auth.user?.fullName ?? 'Dynovas User';
+    final initials = _initialsFor(auth.user?.fullName);
+    final recentTx = wallet.transactions.take(4).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.warmSurfaceTint,
+      backgroundColor: AppColors.pureWhite,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: context.pagePadding,
+                padding: EdgeInsets.fromLTRB(
+                  context.rs(16),
+                  context.rs(12),
+                  context.rs(16),
+                  context.rs(24),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Header: Dynovas Data logo + Notification Bell
+                    // 1. Clean Top Header (Monogram Avatar + Greeting + Help & Bell)
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Image.asset(
-                          'assets/images/dynovas_data_logo_compact.png',
-                          height: context.rs(38),
-                          fit: BoxFit.contain,
-                        ),
-                        IconButton(
-                          onPressed: () => _showNotificationsSheet(context),
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.pureWhite,
-                            side: const BorderSide(color: AppColors.warmBorder),
-                          ),
-                          icon: const Icon(
-                            Icons.notifications_none_rounded,
-                            color: AppColors.textPrimary,
-                          ),
-                          tooltip: 'Notifications',
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: context.rs(14)),
-
-                    // 2. Espresso -> Burnt Copper Hero Banner (matching mockup)
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(context.rs(18)),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.heroGradient,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusXl,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.darkChocolate.withValues(
-                              alpha: 0.22,
+                        InkWell(
+                          onTap: () => context.go('/settings'),
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            width: context.rs(44),
+                            height: context.rs(44),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.pureWhite,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.warmCaramel,
+                                width: 1.8,
+                              ),
                             ),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
+                            child: Text(
+                              initials,
+                              style: AppTextStyles.titleSmall(
+                                context,
+                                color: AppColors.textPrimary,
+                              ).copyWith(fontWeight: FontWeight.w600),
+                            ),
                           ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Fast. Reliable. Affordable.',
-                                  style: AppTextStyles.titleLarge(
+                        ),
+                        SizedBox(width: context.rs(10)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Hi, $displayName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleMedium(context),
+                              ),
+                              const SizedBox(height: 3),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.ctaCopper,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  'Verified',
+                                  style: AppTextStyles.badge(
                                     context,
                                     color: AppColors.pureWhite,
                                   ),
                                 ),
-                                SizedBox(height: context.rs(6)),
-                                Text(
-                                  'Data, Airtime, and Bills all in one place!',
-                                  style: AppTextStyles.bodySmall(
-                                    context,
-                                    color: Colors.white.withValues(alpha: 0.88),
-                                  ),
-                                ),
-                                SizedBox(height: context.rs(10)),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.warmCaramel.withValues(
-                                      alpha: 0.22,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      AppSpacing.radiusPill,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.warmCaramel.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Buy • Pay • Stay Connected',
-                                    style: AppTextStyles.badge(
-                                      context,
-                                      color: AppColors.warmCaramel,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: context.rs(12)),
-                          Container(
-                            width: context.rs(64),
-                            height: context.rs(64),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: AppColors.warmCaramel.withValues(
-                                  alpha: 0.45,
-                                ),
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.wifi_tethering_rounded,
-                              color: AppColors.warmCaramel,
-                              size: 34,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.rs(14)),
-
-                    // 3. Wallet Balance Card (matching mockup: icon + balance left, Fund Wallet pill right)
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.rs(14),
-                        vertical: context.rs(14),
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.pureWhite,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusLg,
-                        ),
-                        border: Border.all(color: AppColors.warmBorder),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.darkChocolate.withValues(
-                              alpha: 0.05,
-                            ),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: context.rs(44),
-                            height: context.rs(44),
-                            decoration: BoxDecoration(
-                              color: AppColors.warmCream,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(
-                              Icons.account_balance_wallet_rounded,
-                              color: AppColors.richMahogany,
-                              size: 24,
-                            ),
-                          ),
-                          SizedBox(width: context.rs(12)),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        'Wallet Balance',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.labelSmall(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    InkWell(
-                                      onTap: () => ref
-                                          .read(demoWalletProvider.notifier)
-                                          .toggleBalanceVisibility(),
-                                      borderRadius: BorderRadius.circular(99),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(2),
-                                        child: Icon(
-                                          wallet.balanceHidden
-                                              ? Icons.visibility_off_rounded
-                                              : Icons.visibility_rounded,
-                                          size: 16,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  wallet.balanceHidden
-                                      ? '₦ ••••••'
-                                      : DynovasFormatters.ngn(
-                                          wallet.balanceNgn,
-                                        ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.headlineMedium(
-                                    context,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: context.rs(8)),
-                          FilledButton(
-                            onPressed: () => context.push('/fund-wallet'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.richMahogany,
-                              foregroundColor: Colors.white,
-                              minimumSize: Size(0, context.rs(42)),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: context.rs(14),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: Text(
-                              'Fund Wallet',
-                              style: AppTextStyles.labelLarge(
-                                context,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.rs(14)),
-
-                    // 4. Services Grid (Buy Data, Buy Airtime, Cable TV, Pay Electricity + Exam PINs)
-                    Container(
-                      padding: EdgeInsets.all(context.rs(12)),
-                      decoration: BoxDecoration(
-                        color: AppColors.warmCream,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusLg,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          GridView(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: context.rs(10),
-                                  mainAxisSpacing: context.rs(10),
-                                  mainAxisExtent: context.rs(96),
-                                ),
-                            children: [
-                              _ServiceGridTile(
-                                label: 'Buy Data',
-                                subtitle: 'MTN • Airtel • Glo • 9mobile',
-                                icon: Icons.language_rounded,
-                                onTap: () => context.push('/buy-data'),
-                              ),
-                              _ServiceGridTile(
-                                label: 'Buy Airtime',
-                                subtitle: 'Instant VTU top-up',
-                                icon: Icons.smartphone_rounded,
-                                onTap: () => context.push('/buy-airtime'),
-                              ),
-                              _ServiceGridTile(
-                                label: 'Cable TV',
-                                subtitle: 'DStv • GOtv • StarTimes',
-                                icon: Icons.tv_rounded,
-                                onTap: () => context.push('/cable-tv'),
-                              ),
-                              _ServiceGridTile(
-                                label: 'Pay Electricity',
-                                subtitle: 'NEPA Prepaid & Postpaid',
-                                icon: Icons.bolt_rounded,
-                                onTap: () => context.push('/electricity'),
                               ),
                             ],
                           ),
-                          SizedBox(height: context.rs(10)),
-                          Material(
-                            color: AppColors.pureWhite,
-                            borderRadius: BorderRadius.circular(14),
-                            child: InkWell(
-                              onTap: () => context.push('/exam-pin'),
-                              borderRadius: BorderRadius.circular(14),
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.rs(12),
-                                  vertical: context.rs(12),
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: AppColors.warmBorder,
+                        ),
+                        SizedBox(width: context.rs(8)),
+                        InkWell(
+                          onTap: () => context.push('/support'),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Help',
+                                  style: AppTextStyles.badge(
+                                    context,
+                                    color: AppColors.ctaCopper,
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: context.rs(42),
-                                      height: context.rs(42),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.warmCream,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(
-                                        Icons.school_rounded,
-                                        color: AppColors.richMahogany,
-                                        size: context.rs(24),
-                                      ),
+                                const SizedBox(height: 1),
+                                const Icon(
+                                  Icons.support_agent_outlined,
+                                  color: AppColors.textPrimary,
+                                  size: 22,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: context.rs(6)),
+                        InkWell(
+                          onTap: () => _showNotificationsSheet(context),
+                          borderRadius: BorderRadius.circular(99),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.notifications_none_rounded,
+                              color: AppColors.textPrimary,
+                              size: 23,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: context.rs(18)),
+
+                    // 2. Unified Brand Wallet Card (matching clean fintech card)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          gradient: AppColors.walletGradient,
+                        ),
+                        child: Stack(
+                          children: [
+                            // Subtle decorative geometric watermark
+                            Positioned(
+                              left: -26,
+                              bottom: -36,
+                              child: Container(
+                                width: 120,
+                                height: 120,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: -18,
+                              top: -28,
+                              child: Container(
+                                width: 92,
+                                height: 92,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.07),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.rs(16),
+                                vertical: context.rs(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Transaction Balance',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyles.bodySmall(
+                                            context,
+                                            color: Colors.white.withValues(
+                                              alpha: 0.9,
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(height: context.rs(6)),
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                wallet.balanceHidden
+                                                    ? '₦ •••••'
+                                                    : DynovasFormatters.ngn(
+                                                        wallet.balanceNgn,
+                                                      ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style:
+                                                    AppTextStyles.walletBalance(
+                                                      context,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            InkWell(
+                                              onTap: () => ref
+                                                  .read(
+                                                    demoWalletProvider.notifier,
+                                                  )
+                                                  .toggleBalanceVisibility(),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(
+                                                  3,
+                                                ),
+                                                child: Icon(
+                                                  wallet.balanceHidden
+                                                      ? Icons
+                                                            .visibility_off_outlined
+                                                      : Icons
+                                                            .visibility_outlined,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.9),
+                                                  size: 18,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
-                                    SizedBox(width: context.rs(12)),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Exam PINs',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTextStyles.titleSmall(
-                                              context,
+                                  ),
+                                  SizedBox(width: context.rs(10)),
+                                  Material(
+                                    color: AppColors.pureWhite,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: InkWell(
+                                      onTap: () => context.push('/fund-wallet'),
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.rs(12),
+                                          vertical: context.rs(10),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons
+                                                  .account_balance_wallet_outlined,
+                                              size: 16,
                                               color: AppColors.textPrimary,
                                             ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'WAEC • NECO • NABTEB • JAMB',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTextStyles.labelSmall(
-                                              context,
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'Fund Wallet',
+                                              style:
+                                                  AppTextStyles.labelMedium(
+                                                    context,
+                                                    color:
+                                                        AppColors.textPrimary,
+                                                  ).copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: AppColors.richMahogany,
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: context.rs(14)),
-
-                    // 5. Connect More, Pay Less! Rocket CTA Banner (matching mockup)
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => context.push('/buy-data'),
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusLg,
-                        ),
-                        child: Ink(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.rs(16),
-                            vertical: context.rs(15),
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.ctaGradient,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusLg,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: context.rs(44),
-                                height: context.rs(44),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.rocket_launch_rounded,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                              ),
-                              SizedBox(width: context.rs(12)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Connect More, Pay Less!',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.titleMedium(
-                                        context,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'With Dynovas Data',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodySmall(
-                                        context,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: context.rs(10)),
-                              Container(
-                                width: context.rs(34),
-                                height: context.rs(34),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: AppColors.richMahogany,
-                                  size: 18,
-                                ),
-                              ),
-                            ],
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                    SizedBox(height: context.rs(14)),
+                    SizedBox(height: context.rs(22)),
 
-                    const DemoModeBanner(
-                      title: 'Interactive Preview Shell',
-                      message:
-                          'Test top-ups & bills offline. ${ApiConfig.demoBannerMessage}',
-                    ),
-
-                    SizedBox(height: context.rs(18)),
+                    // 3. Quick services + See all (4 crisp pastel tiles in 1 row)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
                           child: Text(
-                            'Recent Activity',
+                            'Quick services',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.titleLarge(context),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => context.go('/history'),
-                          child: Text(
-                            'See All',
-                            style: AppTextStyles.labelLarge(
-                              context,
-                              color: AppColors.richMahogany,
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => context.go('/services'),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'See all',
+                              style: AppTextStyles.labelMedium(
+                                context,
+                                color: AppColors.ctaCopper,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    SizedBox(height: context.rs(4)),
+                    SizedBox(height: context.rs(12)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _QuickServiceTile(
+                            label: 'Buy Data',
+                            icon: Icons.wifi_rounded,
+                            onTap: () => context.push('/buy-data'),
+                          ),
+                        ),
+                        SizedBox(width: context.rs(10)),
+                        Expanded(
+                          child: _QuickServiceTile(
+                            label: 'Buy Airtime',
+                            icon: Icons.phone_android_outlined,
+                            onTap: () => context.push('/buy-airtime'),
+                          ),
+                        ),
+                        SizedBox(width: context.rs(10)),
+                        Expanded(
+                          child: _QuickServiceTile(
+                            label: 'Cable TV',
+                            icon: Icons.live_tv_outlined,
+                            onTap: () => context.push('/cable-tv'),
+                          ),
+                        ),
+                        SizedBox(width: context.rs(10)),
+                        Expanded(
+                          child: _QuickServiceTile(
+                            label: 'Pay Electricity',
+                            icon: Icons.bolt_outlined,
+                            onTap: () => context.push('/electricity'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: context.rs(20)),
 
-                    Card(
-                      child: Column(
-                        children: recentTx.asMap().entries.map((entry) {
-                          final idx = entry.key;
-                          final tx = entry.value;
-                          return Column(
-                            children: [
-                              TransactionListTile(
-                                transaction: tx,
-                                onTap: () =>
-                                    showTransactionReceiptSheet(context, tx),
-                              ),
-                              if (idx < recentTx.length - 1)
-                                const Divider(
-                                  height: 1,
-                                  indent: 68,
-                                  endIndent: 16,
-                                  color: AppColors.warmBorder,
+                    // 4. Swipeable Promo Banner Carousel + 3 minimal dots
+                    SizedBox(
+                      height: context.rs(140),
+                      child: PageView.builder(
+                        controller: _promoController,
+                        itemCount: _promos.length,
+                        onPageChanged: (i) => setState(() => _promoIndex = i),
+                        itemBuilder: (context, index) {
+                          final slide = _promos[index];
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 1),
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => context.push(slide.route),
+                                child: Ink(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: slide.colors,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      Positioned(
+                                        right: -10,
+                                        bottom: -14,
+                                        child: Icon(
+                                          slide.icon,
+                                          size: context.rs(110),
+                                          color: AppColors.warmCaramel
+                                              .withValues(alpha: 0.16),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.rs(18),
+                                          vertical: context.rs(16),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  slide.headline,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      AppTextStyles.headlineSmall(
+                                                        context,
+                                                        color:
+                                                            AppColors.pureWhite,
+                                                      ).copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        height: 1.18,
+                                                      ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  slide.subtitle,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      AppTextStyles.labelSmall(
+                                                        context,
+                                                        color: Colors.white70,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 5,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.warmCaramel,
+                                                borderRadius:
+                                                    BorderRadius.circular(99),
+                                              ),
+                                              child: Text(
+                                                slide.ctaLabel,
+                                                style:
+                                                    AppTextStyles.labelSmall(
+                                                      context,
+                                                      color: AppColors
+                                                          .deepEspresso,
+                                                    ).copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                            ],
+                              ),
+                            ),
                           );
-                        }).toList(),
+                        },
+                      ),
+                    ),
+                    SizedBox(height: context.rs(10)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(_promos.length, (i) {
+                        final active = i == _promoIndex;
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: active ? 7 : 6,
+                          height: active ? 7 : 6,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? AppColors.ctaCopper
+                                : AppColors.hairlineBorder,
+                            shape: BoxShape.circle,
+                          ),
+                        );
+                      }),
+                    ),
+                    SizedBox(height: context.rs(16)),
+
+                    // 5. Clean White Action Strip (Exam PINs shortcut, matching To-do list row)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.pureWhite,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.hairlineBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          onTap: () => context.push('/exam-pin'),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.rs(16),
+                              vertical: context.rs(15),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Exam PINs',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.titleMedium(context),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'WAEC • NECO • JAMB',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.labelSmall(context),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.textPrimary,
+                                  size: 20,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.rs(22)),
+
+                    // 6. Recent Transactions + See all (Borderless flat rows on white)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Recent Transactions',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.titleLarge(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => context.go('/transactions'),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'See all',
+                              style: AppTextStyles.labelMedium(
+                                context,
+                                color: AppColors.ctaCopper,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: context.rs(8)),
+
+                    ...recentTx.map(
+                      (tx) => TransactionListTile(
+                        transaction: tx,
+                        onTap: () => showTransactionReceiptSheet(context, tx),
                       ),
                     ),
                   ],
@@ -592,79 +762,52 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _ServiceGridTile extends StatelessWidget {
-  const _ServiceGridTile({
+class _QuickServiceTile extends StatelessWidget {
+  const _QuickServiceTile({
     required this.label,
-    required this.subtitle,
     required this.icon,
     required this.onTap,
   });
 
   final String label;
-  final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.pureWhite,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.rs(12),
-            vertical: context.rs(10),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.warmBorder),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: context.rs(42),
-                height: context.rs(42),
-                decoration: BoxDecoration(
-                  color: AppColors.warmCream,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.richMahogany,
-                  size: context.rs(24),
-                ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            height: context.rs(64),
+            decoration: BoxDecoration(
+              color: AppColors.softCopperTint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Icon(
+                icon,
+                size: context.rs(23),
+                color: const Color(0xFF374151),
               ),
-              SizedBox(width: context.rs(10)),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.titleSmall(
-                        context,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.labelSmall(context),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          SizedBox(height: context.rs(7)),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.labelSmall(
+              context,
+              color: const Color(0xFF374151),
+            ),
+          ),
+        ],
       ),
     );
   }

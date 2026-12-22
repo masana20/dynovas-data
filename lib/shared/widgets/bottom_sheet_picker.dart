@@ -412,19 +412,19 @@ class BottomSheetPickerField<T> extends StatelessWidget {
     final selected = _selectedOption;
 
     return Material(
-      color: AppColors.pureWhite,
-      borderRadius: BorderRadius.circular(14),
+      color: const Color(0xFFFAFAFA),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: () => _openPicker(context),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: context.rs(14),
-            vertical: context.rs(14),
+            vertical: context.rs(13),
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.warmBorder),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.hairlineBorder),
           ),
           child: Row(
             children: [

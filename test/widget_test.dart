@@ -106,9 +106,19 @@ void main() {
     await tester.pumpAndSettle();
 
     // Home preview shell visible
-    expect(find.text('Wallet Balance'), findsOneWidget);
+    expect(find.text('Transaction Balance'), findsOneWidget);
+    expect(find.text('Quick services'), findsOneWidget);
     expect(find.text('Buy Data'), findsOneWidget);
     expect(find.text('Buy Airtime'), findsOneWidget);
+
+    // Check Services & Transactions tabs render cleanly
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buy Mobile Data'), findsOneWidget);
+
+    await tester.tap(find.text('Transactions'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tx_filter_service')), findsOneWidget);
   });
 
   testWidgets(
@@ -230,7 +240,7 @@ void main() {
     expect(standardPhone, equals(16.0));
     expect(largePhone, greaterThan(standardPhone));
     // Clamped so tablets never blow up font sizes
-    expect(tablet, lessThanOrEqualTo(16.0 * 1.18 + 0.01));
+    expect(tablet, lessThanOrEqualTo(16.0 * 1.12 + 0.01));
   });
 
   testWidgets(
@@ -541,10 +551,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Signed in -> Home visible
-      expect(find.text('Wallet Balance'), findsOneWidget);
+      expect(find.text('Transaction Balance'), findsOneWidget);
 
-      // Open Profile tab -> verify user name & Sign Out
-      await tester.tap(find.text('Profile'));
+      // Open Settings tab -> verify user name & Sign Out
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Anas Sadiq'), findsOneWidget);
 
@@ -572,7 +582,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fakeBiometrics.authCalls, equals(1));
-      expect(find.text('Wallet Balance'), findsOneWidget);
+      expect(find.text('Transaction Balance'), findsOneWidget);
     },
   );
 }
