@@ -16,13 +16,13 @@ class ApiConfig {
   /// Live Dynovas Data API base URL (overrideable via --dart-define=API_BASE_URL=...).
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://dynovas.masanatel.com/api/v1',
+    defaultValue: 'https://api.dynovasdata.com/api/v1',
   );
 
   /// Public website / legal host.
   static const String appPublicUrl = String.fromEnvironment(
     'APP_PUBLIC_URL',
-    defaultValue: 'https://dynovas.masanatel.com',
+    defaultValue: 'https://dynovasdata.com',
   );
 
   /// Support contact email.

@@ -60,11 +60,15 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
     return seen;
   }
 
-  List<DataPlan> get _plansForSelection => _allDataPlans
-      .where(
-        (p) => p.network == _selectedNetwork && p.category == _selectedDataType,
-      )
-      .toList();
+  List<DataPlan> get _plansForSelection {
+    final types = _availableDataTypes(_selectedNetwork);
+    final activeType = types.contains(_selectedDataType)
+        ? _selectedDataType
+        : (types.isNotEmpty ? types.first : _selectedDataType);
+    return _allDataPlans
+        .where((p) => p.network == _selectedNetwork && p.category == activeType)
+        .toList();
+  }
 
   DataPlan? get _selectedPlan {
     final plans = _plansForSelection;
@@ -78,7 +82,9 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   String _dataTypeSubtitle(String type) {
     switch (type) {
       case 'SME':
-        return 'Best value wholesale data bundles • 30 days';
+        return 'Best value wholesale data bundles';
+      case 'Awoof':
+        return 'Budget promo data • Avoid lines with active airtime loan';
       case 'Corporate Gifting':
         return 'Fast, reliable corporate-routed data plans';
       case 'Direct Gifting':
@@ -161,6 +167,9 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   Widget build(BuildContext context) {
     ref.watch(catalogProvider);
     final dataTypes = _availableDataTypes(_selectedNetwork);
+    final activeDataType = dataTypes.contains(_selectedDataType)
+        ? _selectedDataType
+        : (dataTypes.isNotEmpty ? dataTypes.first : _selectedDataType);
     final plans = _plansForSelection;
     final selectedPlan = _selectedPlan;
     final wallet = ref.watch(demoWalletProvider);
@@ -243,7 +252,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
               SizedBox(height: context.rs(10)),
               BottomSheetPickerField<String>(
                 key: const Key('data_type_picker_field'),
-                value: _selectedDataType,
+                value: activeDataType,
                 sheetTitle: 'Select ${_selectedNetwork.label} Data Type',
                 sheetSubtitle:
                     'Choose the bundle type to see available data plans.',
@@ -327,12 +336,13 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                         children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Flexible(
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 3,
+                                    horizontal: 8,
+                                    vertical: 3.5,
                                   ),
                                   decoration: BoxDecoration(
                                     color: AppColors.warmCream,
@@ -349,42 +359,66 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
                                   ),
                                 ),
                               ),
-                              if (plan.badge != null) ...[
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.warmCaramel.withValues(
-                                        alpha: 0.22,
-                                      ),
-                                      borderRadius: BorderRadius.circular(99),
-                                    ),
-                                    child: Text(
-                                      plan.badge!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.badge(
-                                        context,
-                                        color: AppColors.darkChocolate,
-                                      ),
-                                    ),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.pureWhite,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.richMahogany
+                                        : AppColors.warmBorder,
+                                    width: isSelected ? 1.3 : 1,
                                   ),
                                 ),
-                              ],
+                                child: NetworkCircleAvatar(
+                                  network: plan.network,
+                                  size: 20,
+                                ),
+                              ),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                plan.volume,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.headlineSmall(context),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      plan.volume,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.headlineSmall(
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                  if (plan.badge != null) ...[
+                                    const SizedBox(width: 5),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.warmCaramel.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        plan.badge!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.badge(
+                                          context,
+                                          color: AppColors.darkChocolate,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               const SizedBox(height: 3),
                               Row(

@@ -904,6 +904,142 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.setBool(_kLoggedIn, false);
   }
 
+  Future<({bool success, String message})> requestPasswordReset(
+    String identifier,
+  ) async {
+    final cleaned = identifier.trim();
+    if (cleaned.length < 3) {
+      return (
+        success: false,
+        message: 'Enter your registered email, username, or phone number.',
+      );
+    }
+
+    if (!isLiveApi) {
+      return (
+        success: true,
+        message: 'Preview mode: use code 123456 to continue.',
+      );
+    }
+
+    try {
+      final res = await _api.post(
+        '/auth/forgot-password',
+        body: {'identifier': cleaned},
+        auth: false,
+      );
+      return (
+        success: true,
+        message:
+            (res['message'] ??
+                    'If an account matches those details, a 6-digit reset code has been sent to your email.')
+                .toString(),
+      );
+    } on ApiException catch (e) {
+      return (success: false, message: e.message);
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Unable to request a reset code right now. Please try again.',
+      );
+    }
+  }
+
+  Future<({bool success, String message})> verifyPasswordResetCode({
+    required String identifier,
+    required String code,
+  }) async {
+    final cleanedId = identifier.trim();
+    final cleanedCode = code.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(cleanedCode)) {
+      return (success: false, message: 'Enter the 6-digit verification code.');
+    }
+
+    if (!isLiveApi) {
+      return (success: true, message: 'Verification code confirmed.');
+    }
+
+    try {
+      final res = await _api.post(
+        '/auth/verify-reset-code',
+        body: {'identifier': cleanedId, 'code': cleanedCode},
+        auth: false,
+      );
+      return (
+        success: true,
+        message: (res['message'] ?? 'Verification code confirmed.').toString(),
+      );
+    } on ApiException catch (e) {
+      return (success: false, message: e.message);
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Unable to verify the code right now. Please try again.',
+      );
+    }
+  }
+
+  Future<({bool success, String message})> confirmPasswordReset({
+    required String identifier,
+    required String code,
+    required String newPassword,
+  }) async {
+    if (newPassword.length < 8) {
+      return (
+        success: false,
+        message: 'New password must be at least 8 characters.',
+      );
+    }
+
+    if (!isLiveApi) {
+      return (
+        success: true,
+        message: 'Password reset successfully. Sign in with your new password.',
+      );
+    }
+
+    try {
+      final res = await _api.post(
+        '/auth/reset-password',
+        body: {
+          'identifier': identifier.trim(),
+          'code': code.trim(),
+          'newPassword': newPassword,
+        },
+        auth: false,
+      );
+
+      // Server revokes biometric device tokens on password reset — mirror locally
+      await _api.tokenStorage.clearAll();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kBiometricEnabled, false);
+      await prefs.setBool(_kBiometricTx, false);
+      await prefs.setBool(_kLoggedIn, false);
+      state = state.copyWith(
+        isAuthenticated: false,
+        sessionLocked: false,
+        biometricEnabled: false,
+        biometricForTransactions: false,
+        clearUser: true,
+      );
+
+      return (
+        success: true,
+        message:
+            (res['message'] ??
+                    'Password reset successfully. You can now sign in with your new password.')
+                .toString(),
+      );
+    } on ApiException catch (e) {
+      return (success: false, message: e.message);
+    } catch (_) {
+      return (
+        success: false,
+        message: 'Unable to reset password right now. Please try again.',
+      );
+    }
+  }
+
   Future<void> signOut() async {
     _sessionStepUpPassword = null;
     if (isLiveApi) {

@@ -7,7 +7,7 @@ workflows:
       groups:
         - dynovas_ios_signing
       vars:
-        IOS_BUILD_NUMBER: "113"
+        IOS_BUILD_NUMBER: "114"
         EXPECTED_TEAM_ID: "SBS95T886V"
         EXPECTED_BUNDLE_ID: "com.dynovasdata.app"
       flutter: stable
@@ -168,7 +168,7 @@ workflows:
         script: |
           set -euo pipefail
           CERT_DIR="$CM_BUILD_DIR/.ci_signing"
-          BUILD_NUM="${IOS_BUILD_NUMBER:-113}"
+          BUILD_NUM="${IOS_BUILD_NUMBER:-114}"
           echo "Building iOS IPA 1.0.0 (${BUILD_NUM})..."
 
           flutter build ipa --release \
