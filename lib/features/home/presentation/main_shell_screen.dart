@@ -22,6 +22,16 @@ class MainShellScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.pureWhite,
       body: navigationShell,
+      floatingActionButton: FloatingActionButton(
+        key: const Key('direct_support_fab'),
+        tooltip: 'Customer Support',
+        onPressed: () => context.push('/support'),
+        backgroundColor: AppColors.ctaCopper,
+        foregroundColor: AppColors.pureWhite,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.support_agent_rounded, size: 26),
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppColors.pureWhite,

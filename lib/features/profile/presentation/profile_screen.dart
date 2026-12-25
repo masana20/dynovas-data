@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -273,6 +274,49 @@ class ProfileScreen extends ConsumerWidget {
               icon: Icons.delete_outline_rounded,
               label: 'Delete Account',
               onTap: () => _showDeleteAccountConfirmation(context, ref),
+            ),
+            SizedBox(height: context.rs(24)),
+            Center(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Clipboard.setData(
+                    const ClipboardData(text: 'https://masanatel.com'),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'MASANATEL Technologies website copied (masanatel.com)',
+                      ),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Developed by MASANATEL Technologies',
+                        style: AppTextStyles.labelMedium(
+                          context,
+                          color: AppColors.richMahogany,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'masanatel.com',
+                        style: AppTextStyles.labelSmall(
+                          context,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),
