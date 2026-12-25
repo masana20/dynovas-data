@@ -13,6 +13,7 @@ import '../../../shared/widgets/bottom_sheet_picker.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
+import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class BuyDataScreen extends ConsumerStatefulWidget {
@@ -146,18 +147,10 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
         );
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${tx.status}: ${plan.network.label} ${plan.volume} (${plan.category}) for $phone (${tx.reference}).',
-          ),
-        ),
-      );
+      await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      await showTransactionErrorDialog(context, message: e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

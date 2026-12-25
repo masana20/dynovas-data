@@ -1,0 +1,134 @@
+import 'package:dynovas_data/core/data/mock_data.dart';
+import 'package:dynovas_data/shared/widgets/transaction_result_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget _wrapWithHost(void Function(BuildContext ctx) onTrigger) {
+  return MaterialApp(
+    theme: ThemeData.light(useMaterial3: true),
+    home: Scaffold(
+      body: Builder(
+        builder: (ctx) => Center(
+          child: ElevatedButton(
+            onPressed: () => onTrigger(ctx),
+            child: const Text('Trigger'),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+DemoTransaction _sampleTx({
+  required String status,
+  required String statusCode,
+  String? failureReason,
+  Map<String, dynamic> meta = const {},
+}) {
+  return DemoTransaction(
+    id: 'tx_1',
+    title: 'MTN 2 GB SME Data',
+    recipient: '08031234567',
+    provider: 'MTN',
+    amountNgn: 600,
+    category: TransactionCategory.data,
+    timestamp: DateTime(2026, 12, 25, 20, 30),
+    status: status,
+    statusCode: statusCode,
+    balanceAfterNgn: 4400,
+    failureReason: failureReason,
+    reference: 'DYN-TEST-001',
+    meta: meta,
+  );
+}
+
+void main() {
+  testWidgets('Shows Successful dialog and opens Branded Digital Receipt', (
+    tester,
+  ) async {
+    final tx = _sampleTx(
+      status: 'Successful',
+      statusCode: 'successful',
+      meta: {'token': '1234-5678-9012-3456-7890'},
+    );
+
+    await tester.pumpWidget(
+      _wrapWithHost((ctx) {
+        showTransactionResultDialog(ctx, transaction: tx);
+      }),
+    );
+
+    await tester.tap(find.text('Trigger'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Transaction Successful'), findsOneWidget);
+    expect(find.text('1234-5678-9012-3456-7890'), findsOneWidget);
+    expect(find.text('Receipt'), findsOneWidget);
+
+    // Tap Receipt -> closes dialog and opens full branded receipt sheet
+    await tester.tap(find.text('Receipt'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Transaction Receipt'), findsOneWidget);
+    expect(find.text('Copy Receipt'), findsOneWidget);
+    expect(find.text('DYN-TEST-001'), findsOneWidget);
+  });
+
+  testWidgets('Shows Pending, Refunded, and Failed status dialogs accurately', (
+    tester,
+  ) async {
+    // 1. Pending
+    await tester.pumpWidget(
+      _wrapWithHost((ctx) {
+        showTransactionResultDialog(
+          ctx,
+          transaction: _sampleTx(status: 'Pending', statusCode: 'pending'),
+        );
+      }),
+    );
+    await tester.tap(find.text('Trigger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Transaction Processing'), findsOneWidget);
+    expect(find.text('Processing / Pending'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // 2. Refunded
+    await tester.pumpWidget(
+      _wrapWithHost((ctx) {
+        showTransactionResultDialog(
+          ctx,
+          transaction: _sampleTx(
+            status: 'Refunded',
+            statusCode: 'refunded',
+            failureReason: 'Upstream carrier timeout — refunded automatically.',
+          ),
+        );
+      }),
+    );
+    await tester.tap(find.text('Trigger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Order Failed & Refunded'), findsOneWidget);
+    expect(find.text('Refunded to Wallet'), findsOneWidget);
+    expect(
+      find.text('Upstream carrier timeout — refunded automatically.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // 3. Error / Failed Alert Dialog (e.g. Insufficient Balance)
+    await tester.pumpWidget(
+      _wrapWithHost((ctx) {
+        showTransactionErrorDialog(
+          ctx,
+          message: 'Insufficient wallet balance. Please fund your wallet.',
+        );
+      }),
+    );
+    await tester.tap(find.text('Trigger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Insufficient Wallet Balance'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
+  });
+}

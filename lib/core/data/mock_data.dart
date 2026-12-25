@@ -84,6 +84,10 @@ class DemoTransaction {
     required this.timestamp,
     required this.status,
     required this.reference,
+    this.statusCode,
+    this.balanceAfterNgn,
+    this.failureReason,
+    this.isCredit,
     this.meta = const {},
   });
 
@@ -96,7 +100,25 @@ class DemoTransaction {
   final DateTime timestamp;
   final String status;
   final String reference;
+  final String? statusCode;
+  final int? balanceAfterNgn;
+  final String? failureReason;
+  final bool? isCredit;
   final Map<String, dynamic> meta;
+
+  String get normalizedStatus {
+    final raw = (statusCode ?? status).trim().toLowerCase();
+    if (raw.contains('refund')) return 'refunded';
+    if (raw.contains('pend') || raw.contains('process')) return 'pending';
+    if (raw.contains('fail') ||
+        raw.contains('error') ||
+        raw.contains('declin')) {
+      return 'failed';
+    }
+    return 'successful';
+  }
+
+  bool get isCreditTx => isCredit ?? (category == TransactionCategory.funding);
 
   static TransactionCategory parseCategory(String? raw) {
     switch ((raw ?? '').trim().toLowerCase()) {
@@ -119,15 +141,31 @@ class DemoTransaction {
     final amountRaw = json['amountNgn'];
     final amountNgn = amountRaw is num ? amountRaw.round() : 0;
     final parsedDate = DateTime.tryParse(json['timestamp']?.toString() ?? '');
+    final balAfterKobo = json['balanceAfterKobo'];
+    final balAfterNgnRaw = json['balanceAfterNgn'];
+    int? balAfterNgn;
+    if (balAfterNgnRaw is num) {
+      balAfterNgn = balAfterNgnRaw.round();
+    } else if (balAfterKobo is num) {
+      balAfterNgn = (balAfterKobo / 100).round();
+    }
+    final typeRaw = (json['type'] ?? '').toString().trim().toLowerCase();
+    final cat = parseCategory(json['category']?.toString());
     return DemoTransaction(
       id: (json['id'] ?? '').toString(),
       title: (json['title'] ?? 'Transaction').toString(),
       recipient: (json['recipient'] ?? '').toString(),
       provider: (json['provider'] ?? '').toString(),
       amountNgn: amountNgn,
-      category: parseCategory(json['category']?.toString()),
+      category: cat,
       timestamp: parsedDate?.toLocal() ?? DateTime.now(),
       status: (json['status'] ?? 'Successful').toString(),
+      statusCode: json['statusCode']?.toString(),
+      balanceAfterNgn: balAfterNgn,
+      failureReason: json['failureReason']?.toString(),
+      isCredit: typeRaw.isNotEmpty
+          ? typeRaw == 'credit'
+          : cat == TransactionCategory.funding,
       reference: (json['reference'] ?? '').toString(),
       meta: json['meta'] is Map
           ? Map<String, dynamic>.from(json['meta'] as Map)

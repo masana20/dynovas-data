@@ -12,6 +12,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/cable_badge.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
+import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 /// BankAura-compatible Cable TV subscription screen for DStv, GOtv, and StarTimes.
@@ -160,18 +161,10 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
         );
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${tx.status}: ${plan.name} for $card (${tx.reference}).',
-          ),
-        ),
-      );
+      await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      await showTransactionErrorDialog(context, message: e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

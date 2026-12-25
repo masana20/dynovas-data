@@ -12,6 +12,7 @@ import '../../../shared/widgets/bottom_sheet_picker.dart';
 import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/exam_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
+import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class _GeneratedExamPin {
@@ -201,18 +202,10 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
         }
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${tx.status}: ${_selectedExam.code} ($qtyLabel) — ${tx.reference}.',
-          ),
-        ),
-      );
+      await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      await showTransactionErrorDialog(context, message: e.message);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

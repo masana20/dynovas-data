@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
+import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
@@ -436,18 +434,7 @@ class TransactionListTile extends StatelessWidget {
     }
   }
 
-  Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'successful':
-        return AppColors.success;
-      case 'pending':
-        return AppColors.warning;
-      case 'failed':
-        return AppColors.error;
-      default:
-        return AppColors.ctaCopper;
-    }
-  }
+  Color _statusColor(String status) => txStatusColor(status);
 
   @override
   Widget build(BuildContext context) {
@@ -518,127 +505,5 @@ class TransactionListTile extends StatelessWidget {
 }
 
 void showTransactionReceiptSheet(BuildContext context, DemoTransaction tx) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: AppColors.pureWhite,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (sheetCtx) {
-      return SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Transaction Receipt',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.headlineSmall(context),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    tx.status,
-                    style: AppTextStyles.labelMedium(
-                      context,
-                      color: AppColors.success,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _ReceiptRow(label: 'Service', value: tx.title),
-              _ReceiptRow(label: 'Provider', value: tx.provider),
-              _ReceiptRow(label: 'Recipient', value: tx.recipient),
-              _ReceiptRow(
-                label: 'Amount',
-                value: DynovasFormatters.ngn(tx.amountNgn),
-              ),
-              _ReceiptRow(label: 'Reference', value: tx.reference),
-              _ReceiptRow(
-                label: 'Date',
-                value: DynovasFormatters.fullDate(tx.timestamp),
-              ),
-              const SizedBox(height: 14),
-              const DemoModeBanner(
-                title: 'Preview Only',
-                message: ApiConfig.demoBannerMessage,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(
-                          ClipboardData(
-                            text:
-                                'Dynovas Data Receipt | ${tx.title} | ${DynovasFormatters.ngn(tx.amountNgn)} | Ref: ${tx.reference}',
-                          ),
-                        );
-                        Navigator.of(sheetCtx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Receipt reference copied.'),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 17),
-                      label: const Text('Copy Ref'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
-                      child: const Text('Close'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
-
-class _ReceiptRow extends StatelessWidget {
-  const _ReceiptRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: AppTextStyles.bodySmall(context)),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: AppTextStyles.titleSmall(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  showBrandedTransactionReceiptSheet(context, tx);
 }
