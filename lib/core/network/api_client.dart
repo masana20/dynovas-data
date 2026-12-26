@@ -129,7 +129,7 @@ class ApiClient {
         'DELETE' => _http.delete(uri, headers: headers, body: encoded),
         _ => throw ArgumentError('Unsupported HTTP method: $method'),
       };
-      response = await future.timeout(const Duration(seconds: 25));
+      response = await future.timeout(const Duration(minutes: 10));
     } on TimeoutException {
       throw const ApiException(
         message: 'Connection timed out. Please check your internet and retry.',

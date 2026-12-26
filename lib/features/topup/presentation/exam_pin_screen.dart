@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/exam_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
@@ -47,8 +45,6 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
   String? _verifiedProfileCode;
   String? _verifiedCandidateName;
   bool _submitting = false;
-  DemoTransaction? _lastConfirmation;
-  List<_GeneratedExamPin> _generatedPins = const [];
 
   static const List<int> _quantities = [1, 2, 3, 4, 5];
 
@@ -157,16 +153,21 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
 
     setState(() => _submitting = true);
     try {
-      final tx = await ref
-          .read(demoWalletProvider.notifier)
-          .purchaseExamPin(
-            exam: _selectedExam,
-            quantity: _quantity,
-            profileCode: _selectedExam.requiresProfileCode
-                ? _profileCodeController.text.trim()
-                : null,
-            authCred: authCred,
-          );
+      final tx = await runWithProcessingDialog(
+        context,
+        title: 'Generating Exam PIN...',
+        subtitle: 'Issuing ${_selectedExam.code} ($qtyLabel). Please wait...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .purchaseExamPin(
+              exam: _selectedExam,
+              quantity: _quantity,
+              profileCode: _selectedExam.requiresProfileCode
+                  ? _profileCodeController.text.trim()
+                  : null,
+              authCred: authCred,
+            ),
+      );
 
       if (!mounted) return;
       final serverPinsRaw = tx.meta['pins'];
@@ -186,23 +187,17 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
       final pins = parsedPins.isNotEmpty
           ? parsedPins
           : _createPreviewPins(_selectedExam, _quantity);
+      final pinStrings = pins
+          .map(
+            (p) => p.serial.isNotEmpty ? '${p.pin} (S/N: ${p.serial})' : p.pin,
+          )
+          .toList();
 
-      setState(() {
-        _lastConfirmation = tx;
-        _generatedPins = pins;
-      });
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scrollController.hasClients) {
-          _scrollController.animateTo(
-            0,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      });
-
-      await showTransactionResultDialog(context, transaction: tx);
+      await showTransactionResultDialog(
+        context,
+        transaction: tx,
+        fallbackPins: pinStrings,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       await showTransactionErrorDialog(context, message: e.message);
@@ -231,110 +226,6 @@ class _ExamPinScreenState extends ConsumerState<ExamPinScreen> {
             controller: _scrollController,
             padding: context.pagePadding,
             children: [
-              if (_lastConfirmation != null) ...[
-                DemoModeBanner(
-                  isConfirmation: true,
-                  title: 'Exam PIN Generated (${_lastConfirmation!.reference})',
-                  message:
-                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
-                ),
-                SizedBox(height: context.rs(12)),
-                if (_generatedPins.isNotEmpty)
-                  Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(context.rs(14)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Generated Exam PIN${_generatedPins.length > 1 ? 's' : ''}',
-                            style: AppTextStyles.titleSmall(
-                              context,
-                              color: AppColors.richMahogany,
-                            ),
-                          ),
-                          SizedBox(height: context.rs(8)),
-                          ..._generatedPins.asMap().entries.map((entry) {
-                            final idx = entry.key + 1;
-                            final item = entry.value;
-                            return Container(
-                              margin: EdgeInsets.only(
-                                bottom: idx == _generatedPins.length ? 0 : 8,
-                              ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: context.rs(12),
-                                vertical: context.rs(10),
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.warmCream,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.warmBorder),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'PIN #$idx: ${item.pin}',
-                                          style: AppTextStyles.titleSmall(
-                                            context,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Serial: ${item.serial}',
-                                          style: AppTextStyles.labelSmall(
-                                            context,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Copy PIN',
-                                    onPressed: () {
-                                      Clipboard.setData(
-                                        ClipboardData(
-                                          text:
-                                              'PIN: ${item.pin} | Serial: ${item.serial}',
-                                        ),
-                                      );
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Exam PIN copied to clipboard.',
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(
-                                      Icons.copy_rounded,
-                                      color: AppColors.richMahogany,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ),
-                SizedBox(height: context.rs(16)),
-              ] else ...[
-                const DemoModeBanner(
-                  title: 'Exam PIN Preview (BankAura Ready)',
-                  message: ApiConfig.demoBannerMessage,
-                ),
-                SizedBox(height: context.rs(16)),
-              ],
-
               // 1. Select Exam Body (exam_name — BottomSheet)
               Text(
                 '1. Select Exam Body',

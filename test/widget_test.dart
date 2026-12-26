@@ -254,8 +254,9 @@ void main() {
       expect(find.textContaining('Incorrect Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      // Auto-scrolled to top — confirmation banner appears cleanly
-      expect(find.textContaining('Order Completed'), findsOneWidget);
+      // Transaction Status Dialog appears cleanly (no head banner toast)
+      expect(find.text('Transaction Successful'), findsOneWidget);
+      expect(find.text('Receipt'), findsOneWidget);
       expect(find.text('Sample'), findsNothing);
       expect(find.textContaining('Demo Wallet'), findsNothing);
     },
@@ -382,7 +383,8 @@ void main() {
       expect(find.text('Enter Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      expect(find.textContaining('Payment Successful'), findsOneWidget);
+      expect(find.text('Transaction Successful'), findsOneWidget);
+      expect(find.text('Receipt'), findsOneWidget);
     },
   );
 
@@ -466,8 +468,8 @@ void main() {
       expect(find.text('Enter Transaction PIN'), findsOneWidget);
       await _enterPin(tester, '1234');
 
-      expect(find.textContaining('Exam PIN Generated'), findsOneWidget);
-      expect(find.textContaining('PIN #1:'), findsOneWidget);
+      expect(find.text('Transaction Successful'), findsOneWidget);
+      expect(find.textContaining('EXAM e-PIN'), findsOneWidget);
     },
   );
 
@@ -762,7 +764,7 @@ void main() {
       // Biometric prompted directly & PIN keypad was skipped
       expect(fakeBiometrics.authCalls, equals(2));
       expect(find.text('Enter Transaction PIN'), findsNothing);
-      expect(find.textContaining('Order Completed'), findsOneWidget);
+      expect(find.text('Transaction Successful'), findsOneWidget);
     },
   );
 
@@ -890,6 +892,8 @@ void main() {
         'dynovas_auth_full_name': 'Muhammad Sani',
       });
 
+      var fakeNow = DateTime(2026, 12, 26, 10, 0, 0);
+
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -899,7 +903,7 @@ void main() {
               _FakePushNotificationService(),
             ),
           ],
-          child: const DynovasDataApp(),
+          child: DynovasDataApp(nowProvider: () => fakeNow),
         ),
       );
       await tester.pump(const Duration(milliseconds: 1900));
@@ -908,11 +912,19 @@ void main() {
       // Authenticated on Home
       expect(find.text('Transaction Balance'), findsOneWidget);
 
-      // Simulate user minimizing/backgrounding the app
+      // 1. Short switch away (e.g. 2 minutes copying a phone number from WhatsApp)
+      //    MUST keep the session unlocked!
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pumpAndSettle();
+      fakeNow = fakeNow.add(const Duration(minutes: 2));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Transaction Balance'), findsOneWidget);
 
-      // Simulate user returning to the app
+      // 2. Staying away for >= 5 minutes MUST lock the session!
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      fakeNow = fakeNow.add(const Duration(minutes: 5, seconds: 1));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
 

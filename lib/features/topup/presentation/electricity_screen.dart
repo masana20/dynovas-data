@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
@@ -44,8 +42,6 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
   String? _verifiedCustomerName;
   String? _verifiedAddress;
   bool _submitting = false;
-  DemoTransaction? _lastConfirmation;
-  String? _lastPreviewToken;
 
   @override
   void dispose() {
@@ -127,41 +123,36 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
 
     setState(() => _submitting = true);
     try {
-      final tx = await ref
-          .read(demoWalletProvider.notifier)
-          .purchaseElectricity(
-            disco: _selectedDisco,
-            meterNumber: meter,
-            meterType: _meterType,
-            amountNgn: amount,
-            customerPhone: phone,
-            customerName: _verifiedCustomerName,
-            authCred: authCred,
-          );
+      final tx = await runWithProcessingDialog(
+        context,
+        title: 'Processing Electricity Bill...',
+        subtitle:
+            'Generating ${_selectedDisco.code} ${_meterType.label.toLowerCase()} token for meter $meter...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .purchaseElectricity(
+              disco: _selectedDisco,
+              meterNumber: meter,
+              meterType: _meterType,
+              amountNgn: amount,
+              customerPhone: phone,
+              customerName: _verifiedCustomerName,
+              authCred: authCred,
+            ),
+      );
 
       if (!mounted) return;
       final serverToken = tx.meta['token']?.toString();
-      setState(() {
-        _lastConfirmation = tx;
-        _lastPreviewToken = _meterType == MeterType.prepaid
-            ? (serverToken != null && serverToken.isNotEmpty
-                  ? serverToken
-                  : '4829-1054-7392-6180-3421')
-            : null;
-      });
-
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
+      final resolvedToken = _meterType == MeterType.prepaid
+          ? (serverToken != null && serverToken.isNotEmpty
+                ? serverToken
+                : '4829-1054-7392-6180-3421')
+          : null;
 
       await showTransactionResultDialog(
         context,
         transaction: tx,
-        fallbackToken: _lastPreviewToken,
+        fallbackToken: resolvedToken,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -214,23 +205,6 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
             controller: _scrollController,
             padding: context.pagePadding,
             children: [
-              if (_lastConfirmation != null) ...[
-                DemoModeBanner(
-                  isConfirmation: true,
-                  title: 'Payment Successful (${_lastConfirmation!.reference})',
-                  message:
-                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)})'
-                      '${_lastPreviewToken != null ? ' • Token: $_lastPreviewToken' : ''}.',
-                ),
-                SizedBox(height: context.rs(16)),
-              ] else ...[
-                const DemoModeBanner(
-                  title: 'Electricity Bill Preview (BankAura Ready)',
-                  message: ApiConfig.demoBannerMessage,
-                ),
-                SizedBox(height: context.rs(16)),
-              ],
-
               // 1. Select Electricity DisCo (disco_name — Searchable BottomSheet)
               Text(
                 '1. Electricity Distribution Company (DisCo)',

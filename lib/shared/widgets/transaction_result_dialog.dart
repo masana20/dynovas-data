@@ -1,10 +1,93 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/mock_data.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
+
+/// Displays a sleek non-dismissible processing indicator dialog while a purchase
+/// API call runs (after Fingerprint/Face ID or PIN authorization), and closes it
+/// automatically once the backend responds or throws.
+Future<T> runWithProcessingDialog<T>(
+  BuildContext context, {
+  String title = 'Processing Transaction...',
+  String subtitle =
+      'Connecting to the network provider. Please wait — do not close the app.',
+  required Future<T> Function() task,
+}) async {
+  var dialogOpen = true;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    useRootNavigator: true,
+    builder: (dialogCtx) {
+      return PopScope(
+        canPop: false,
+        child: Dialog(
+          backgroundColor: AppColors.pureWhite,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 32),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(
+                      color: AppColors.softCopperTint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 3.2,
+                      color: AppColors.burntCopper,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.titleMedium(
+                      dialogCtx,
+                      color: AppColors.deepEspresso,
+                    ).copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.bodySmall(
+                      dialogCtx,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  ).whenComplete(() {
+    dialogOpen = false;
+  });
+
+  try {
+    return await task();
+  } finally {
+    if (dialogOpen && context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+}
 
 class _TxStatusMeta {
   const _TxStatusMeta({
@@ -79,8 +162,9 @@ Color txStatusColor(String status) {
 Color txStatusBgColor(String status) {
   final raw = status.trim().toLowerCase();
   if (raw.contains('refund')) return const Color(0xFFEFF6FF);
-  if (raw.contains('pend') || raw.contains('process'))
+  if (raw.contains('pend') || raw.contains('process')) {
     return AppColors.warningBg;
+  }
   if (raw.contains('fail') || raw.contains('error')) return AppColors.errorBg;
   return AppColors.successBg;
 }
@@ -137,16 +221,45 @@ String _buildReceiptCopyText(
   return lines.join('\n');
 }
 
+Future<void> _shareReceiptText(
+  BuildContext context,
+  DemoTransaction tx, {
+  String? token,
+  List<String> pins = const [],
+}) async {
+  final text = _buildReceiptCopyText(tx, token: token, pins: pins);
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box != null && box.hasSize
+      ? box.localToGlobal(Offset.zero) & box.size
+      : const Rect.fromLTWH(0, 0, 100, 100);
+  try {
+    await Share.share(
+      text,
+      subject: 'Dynovas Data Receipt — ${tx.reference}',
+      sharePositionOrigin: origin,
+    );
+  } catch (_) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Receipt copied to clipboard.')),
+      );
+    }
+  }
+}
+
 /// Shows an instant Transaction Status Alert Dialog (Success / Pending / Refunded / Failed)
 /// right after a purchase finishes, with 1-tap access to the full Digital Receipt.
 Future<void> showTransactionResultDialog(
   BuildContext context, {
   required DemoTransaction transaction,
   String? fallbackToken,
+  List<String> fallbackPins = const [],
 }) async {
   final meta = _statusMetaFor(transaction.normalizedStatus);
   final token = _extractToken(transaction, fallbackToken: fallbackToken);
-  final pins = _extractExamPins(transaction);
+  final extractedPins = _extractExamPins(transaction);
+  final pins = extractedPins.isNotEmpty ? extractedPins : fallbackPins;
 
   final openReceipt = await showDialog<bool>(
     context: context,
@@ -358,6 +471,7 @@ Future<void> showTransactionResultDialog(
       context,
       transaction,
       fallbackToken: fallbackToken,
+      fallbackPins: fallbackPins,
     );
   }
 }
@@ -473,15 +587,17 @@ Future<void> showTransactionErrorDialog(
 }
 
 /// Branded live Digital Transaction Receipt bottom sheet — status-aware colors,
-/// Dynovas logo header, copyable Electricity Token / Exam PINs, and Copy Full Receipt.
+/// Dynovas logo header, copyable Electricity Token / Exam PINs, Share & Copy Receipt.
 void showBrandedTransactionReceiptSheet(
   BuildContext context,
   DemoTransaction tx, {
   String? fallbackToken,
+  List<String> fallbackPins = const [],
 }) {
   final meta = _statusMetaFor(tx.normalizedStatus);
   final token = _extractToken(tx, fallbackToken: fallbackToken);
-  final pins = _extractExamPins(tx);
+  final extractedPins = _extractExamPins(tx);
+  final pins = extractedPins.isNotEmpty ? extractedPins : fallbackPins;
 
   showModalBottomSheet<void>(
     context: context,
@@ -683,7 +799,7 @@ void showBrandedTransactionReceiptSheet(
               ),
               const SizedBox(height: 16),
 
-              // Action Buttons
+              // Action Buttons: Share Receipt (native WhatsApp/SMS/etc.) + Copy + Close
               Row(
                 children: [
                   Expanded(
@@ -698,15 +814,14 @@ void showBrandedTransactionReceiptSheet(
                             ),
                           ),
                         );
-                        Navigator.of(sheetCtx).pop();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Full receipt copied to clipboard.'),
+                            content: Text('Receipt copied to clipboard.'),
                           ),
                         );
                       },
                       icon: const Icon(Icons.copy_rounded, size: 17),
-                      label: const Text('Copy Receipt'),
+                      label: const Text('Copy'),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -717,8 +832,16 @@ void showBrandedTransactionReceiptSheet(
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: () => _shareReceiptText(
+                        sheetCtx,
+                        tx,
+                        token: token,
+                        pins: pins,
+                      ),
+                      icon: const Icon(Icons.share_rounded, size: 17),
+                      label: const Text('Share Receipt'),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.burntCopper,
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -726,10 +849,17 @@ void showBrandedTransactionReceiptSheet(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text('Close'),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.of(sheetCtx).pop(),
+                  child: const Text('Close'),
+                ),
               ),
             ],
           ),

@@ -5,12 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/catalog_provider.dart';
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/cable_badge.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
@@ -42,7 +40,6 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
   String? _verifiedCustomerName;
   String? _verifiedCardNumber;
   bool _submitting = false;
-  DemoTransaction? _lastConfirmation;
 
   @override
   void initState() {
@@ -140,27 +137,22 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
     final phone = DynovasFormatters.normalizePhone(_phoneController.text);
     setState(() => _submitting = true);
     try {
-      final tx = await ref
-          .read(demoWalletProvider.notifier)
-          .purchaseCable(
-            plan: plan,
-            smartcardNumber: card,
-            customerPhone: phone,
-            customerName: _verifiedCustomerName,
-            authCred: authCred,
-          );
+      final tx = await runWithProcessingDialog(
+        context,
+        title: 'Processing Cable TV...',
+        subtitle: 'Activating ${plan.name} on $card. Please wait...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .purchaseCable(
+              plan: plan,
+              smartcardNumber: card,
+              customerPhone: phone,
+              customerName: _verifiedCustomerName,
+              authCred: authCred,
+            ),
+      );
 
       if (!mounted) return;
-      setState(() => _lastConfirmation = tx);
-
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-
       await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -189,23 +181,6 @@ class _CableTvScreenState extends ConsumerState<CableTvScreen> {
             controller: _scrollController,
             padding: context.pagePadding,
             children: [
-              if (_lastConfirmation != null) ...[
-                DemoModeBanner(
-                  isConfirmation: true,
-                  title: 'Payment Successful (${_lastConfirmation!.reference})',
-                  message:
-                      '${_lastConfirmation!.title} (${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}) '
-                      'for ${_lastConfirmation!.recipient}.',
-                ),
-                SizedBox(height: context.rs(16)),
-              ] else ...[
-                const DemoModeBanner(
-                  title: 'Cable TV Preview (BankAura Ready)',
-                  message: ApiConfig.demoBannerMessage,
-                ),
-                SizedBox(height: context.rs(16)),
-              ],
-
               // 1. Select Cable Provider (cablename)
               Text(
                 '1. Select Cable Provider',

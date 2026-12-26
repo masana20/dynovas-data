@@ -4,11 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
@@ -29,7 +27,6 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
   int _selectedPreset = 500;
   bool _submitting = false;
-  DemoTransaction? _lastConfirmation;
 
   @override
   void dispose() {
@@ -77,26 +74,22 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
 
     setState(() => _submitting = true);
     try {
-      final tx = await ref
-          .read(demoWalletProvider.notifier)
-          .purchaseAirtime(
-            network: _selectedNetwork,
-            phone: phone,
-            amountNgn: amount,
-            authCred: authCred,
-          );
+      final tx = await runWithProcessingDialog(
+        context,
+        title: 'Processing Airtime Top-Up...',
+        subtitle:
+            'Sending ${DynovasFormatters.ngn(amount)} ${_selectedNetwork.label} airtime to $phone...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .purchaseAirtime(
+              network: _selectedNetwork,
+              phone: phone,
+              amountNgn: amount,
+              authCred: authCred,
+            ),
+      );
 
       if (!mounted) return;
-      setState(() => _lastConfirmation = tx);
-
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-
       await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -120,23 +113,6 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
             controller: _scrollController,
             padding: context.pagePadding,
             children: [
-              if (_lastConfirmation != null) ...[
-                DemoModeBanner(
-                  isConfirmation: true,
-                  title: 'Order Completed (${_lastConfirmation!.reference})',
-                  message:
-                      '${_lastConfirmation!.title} sent to ${_lastConfirmation!.recipient} '
-                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
-                ),
-                SizedBox(height: context.rs(16)),
-              ] else ...[
-                const DemoModeBanner(
-                  title: 'Airtime Top-Up Preview',
-                  message: ApiConfig.demoBannerMessage,
-                ),
-                SizedBox(height: context.rs(16)),
-              ],
-
               // 1. Select Network
               Text(
                 '1. Select Network',

@@ -7,7 +7,19 @@ import 'features/auth/providers/auth_provider.dart';
 import 'features/notifications/providers/notifications_provider.dart';
 
 class DynovasDataApp extends ConsumerStatefulWidget {
-  const DynovasDataApp({super.key});
+  const DynovasDataApp({
+    super.key,
+    this.backgroundLockTimeout = const Duration(minutes: 5),
+    this.nowProvider,
+  });
+
+  /// Background grace period before auto-locking an authenticated session.
+  /// Defaults to 5 minutes so users can switch to WhatsApp or Contacts to copy
+  /// a phone/meter number without getting locked out immediately.
+  final Duration backgroundLockTimeout;
+
+  /// Optional clock override for deterministic unit/widget testing.
+  final DateTime Function()? nowProvider;
 
   @override
   ConsumerState<DynovasDataApp> createState() => _DynovasDataAppState();
@@ -16,6 +28,9 @@ class DynovasDataApp extends ConsumerStatefulWidget {
 class _DynovasDataAppState extends ConsumerState<DynovasDataApp>
     with WidgetsBindingObserver {
   bool _privacyCurtainVisible = false;
+  DateTime? _backgroundedAt;
+
+  DateTime _now() => (widget.nowProvider ?? DateTime.now)();
 
   @override
   void initState() {
@@ -41,6 +56,17 @@ class _DynovasDataAppState extends ConsumerState<DynovasDataApp>
       if (_privacyCurtainVisible && mounted) {
         setState(() => _privacyCurtainVisible = false);
       }
+
+      final bgAt = _backgroundedAt;
+      _backgroundedAt = null;
+
+      if (auth.isAuthenticated &&
+          !biometricService.shouldSuppressLifecycleLock &&
+          bgAt != null &&
+          _now().difference(bgAt) >= widget.backgroundLockTimeout) {
+        ref.read(authProvider.notifier).lockSession();
+        ref.read(appRouterProvider).go('/login');
+      }
       return;
     }
 
@@ -51,6 +77,7 @@ class _DynovasDataAppState extends ConsumerState<DynovasDataApp>
     }
 
     if (!auth.isAuthenticated) {
+      _backgroundedAt = null;
       return;
     }
 
@@ -64,10 +91,12 @@ class _DynovasDataAppState extends ConsumerState<DynovasDataApp>
       }
     }
 
-    // Bank-grade minimize lock: as soon as the app is minimized/backgrounded,
-    // lock the session and require Fingerprint / Face ID or Password on return.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+    // Start the 5-minute grace timer when backgrounded; only lock immediately
+    // if the app is completely detached/closed.
+    if (state == AppLifecycleState.paused) {
+      _backgroundedAt ??= _now();
+    } else if (state == AppLifecycleState.detached) {
+      _backgroundedAt = null;
       ref.read(authProvider.notifier).lockSession();
       ref.read(appRouterProvider).go('/login');
     }

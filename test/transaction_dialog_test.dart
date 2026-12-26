@@ -70,8 +70,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Transaction Receipt'), findsOneWidget);
-    expect(find.text('Copy Receipt'), findsOneWidget);
+    expect(find.text('Share Receipt'), findsOneWidget);
+    expect(find.text('Copy'), findsWidgets);
     expect(find.text('DYN-TEST-001'), findsOneWidget);
+  });
+
+  testWidgets('Shows non-dismissible Processing overlay while task runs', (
+    tester,
+  ) async {
+    var done = false;
+    await tester.pumpWidget(
+      _wrapWithHost((ctx) {
+        runWithProcessingDialog<void>(
+          ctx,
+          title: 'Processing Data Order...',
+          task: () async {
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            done = true;
+          },
+        );
+      }),
+    );
+
+    await tester.tap(find.text('Trigger'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('Processing Data Order...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pumpAndSettle(const Duration(milliseconds: 250));
+    expect(done, isTrue);
+    expect(find.text('Processing Data Order...'), findsNothing);
   });
 
   testWidgets('Shows Pending, Refunded, and Failed status dialogs accurately', (

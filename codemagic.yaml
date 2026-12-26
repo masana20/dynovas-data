@@ -7,7 +7,7 @@ workflows:
       groups:
         - dynovas_ios_signing
       vars:
-        IOS_BUILD_NUMBER: "116"
+        IOS_BUILD_NUMBER: "117"
         EXPECTED_TEAM_ID: "SBS95T886V"
         EXPECTED_BUNDLE_ID: "com.dynovasdata.app"
       flutter: stable

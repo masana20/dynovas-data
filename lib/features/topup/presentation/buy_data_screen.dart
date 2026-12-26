@@ -5,12 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/catalog_provider.dart';
 import '../../../core/data/mock_data.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
-import '../../../shared/widgets/demo_mode_banner.dart';
 import '../../../shared/widgets/network_badge.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
@@ -31,7 +29,6 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   String _selectedDataType = 'SME';
   String? _selectedPlanId;
   bool _submitting = false;
-  DemoTransaction? _lastConfirmation;
 
   @override
   void initState() {
@@ -132,21 +129,17 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
 
     setState(() => _submitting = true);
     try {
-      final tx = await ref
-          .read(demoWalletProvider.notifier)
-          .purchaseData(plan: plan, phone: phone, authCred: authCred);
+      final tx = await runWithProcessingDialog(
+        context,
+        title: 'Processing Data Order...',
+        subtitle:
+            'Delivering ${plan.network.label} ${plan.volume} to $phone. Please wait...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .purchaseData(plan: plan, phone: phone, authCred: authCred),
+      );
 
       if (!mounted) return;
-      setState(() => _lastConfirmation = tx);
-
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-
       await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -176,23 +169,6 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
             controller: _scrollController,
             padding: context.pagePadding,
             children: [
-              if (_lastConfirmation != null) ...[
-                DemoModeBanner(
-                  isConfirmation: true,
-                  title: 'Order Completed (${_lastConfirmation!.reference})',
-                  message:
-                      '${_lastConfirmation!.title} sent to ${_lastConfirmation!.recipient} '
-                      '(${DynovasFormatters.ngn(_lastConfirmation!.amountNgn)}).',
-                ),
-                SizedBox(height: context.rs(16)),
-              ] else ...[
-                const DemoModeBanner(
-                  title: 'Data Top-Up Preview',
-                  message: ApiConfig.demoBannerMessage,
-                ),
-                SizedBox(height: context.rs(16)),
-              ],
-
               // 1. Select Network
               Text(
                 '1. Select Network',
