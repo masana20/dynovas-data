@@ -218,270 +218,270 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         children: [
           SafeArea(
             child: SingleChildScrollView(
-          padding: context.pagePadding,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: context.rs(12)),
-                Center(
-                  child: Image.asset(
-                    'assets/images/dynovas_data_logo.png',
-                    height: context.rs(68),
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                SizedBox(height: context.rs(20)),
+              padding: context.pagePadding,
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: context.rs(12)),
+                    Center(
+                      child: Image.asset(
+                        'assets/images/dynovas_data_logo.png',
+                        height: context.rs(68),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    SizedBox(height: context.rs(20)),
 
-                Text(
-                  returningUser != null
-                      ? 'Welcome back, ${returningUser.firstName}'
-                      : 'Sign In to Dynovas Data',
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.headlineMedium(context),
-                ),
-                SizedBox(height: context.rs(6)),
-                Text(
-                  auth.sessionLocked
-                      ? 'Session locked for your security. Verify with ${biometric.primaryLabel} or your password to continue.'
-                      : 'Access instant mobile data, airtime, cable TV, electricity & exam PINs.',
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.bodySmall(context),
-                ),
-                SizedBox(height: context.rs(18)),
+                    Text(
+                      returningUser != null
+                          ? 'Welcome back, ${returningUser.firstName}'
+                          : 'Sign In to Dynovas Data',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.headlineMedium(context),
+                    ),
+                    SizedBox(height: context.rs(6)),
+                    Text(
+                      auth.sessionLocked
+                          ? 'Session locked for your security. Verify with ${biometric.primaryLabel} or your password to continue.'
+                          : 'Access instant mobile data, airtime, cable TV, electricity & exam PINs.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.bodySmall(context),
+                    ),
+                    SizedBox(height: context.rs(18)),
 
-                const DemoModeBanner(
-                  title: 'Preview Authentication',
-                  message:
-                      'Accounts are stored locally on your device for testing. ${ApiConfig.demoBannerMessage}',
-                ),
-                SizedBox(height: context.rs(18)),
+                    const DemoModeBanner(
+                      title: 'Preview Authentication',
+                      message:
+                          'Accounts are stored locally on your device for testing. ${ApiConfig.demoBannerMessage}',
+                    ),
+                    SizedBox(height: context.rs(18)),
 
-                // Login Form Card
-                Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(context.rs(18)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    // Login Form Card
+                    Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(context.rs(18)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Email, Username or Phone',
+                              style: AppTextStyles.labelLarge(
+                                context,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: context.rs(8)),
+                            TextFormField(
+                              key: const Key('login_identifier_field'),
+                              controller: _identifierController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              validator: (v) {
+                                if (v == null || v.trim().length < 3) {
+                                  return 'Enter your email, username, or phone number';
+                                }
+                                return null;
+                              },
+                              decoration: const InputDecoration(
+                                hintText: 'e.g. you@example.com or 08031234567',
+                                prefixIcon: Icon(
+                                  Icons.person_outline_rounded,
+                                  color: AppColors.richMahogany,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: context.rs(16)),
+
+                            Text(
+                              'Password',
+                              style: AppTextStyles.labelLarge(
+                                context,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            SizedBox(height: context.rs(8)),
+                            TextFormField(
+                              key: const Key('login_password_field'),
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _handlePasswordLogin(),
+                              validator: (v) {
+                                if (v == null || v.length < 6) {
+                                  return 'Password must be at least 6 characters';
+                                }
+                                return null;
+                              },
+                              decoration: InputDecoration(
+                                hintText: 'Enter your password',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: AppColors.richMahogany,
+                                ),
+                                suffixIcon: IconButton(
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: _showForgotPasswordSheet,
+                                child: Text(
+                                  'Forgot Password?',
+                                  style: AppTextStyles.labelMedium(
+                                    context,
+                                    color: AppColors.richMahogany,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: context.rs(6)),
+
+                            FilledButton.icon(
+                              key: const Key('login_submit_btn'),
+                              onPressed: isBusy ? null : _handlePasswordLogin,
+                              icon: _submitting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        color: AppColors.pureWhite,
+                                      ),
+                                    )
+                                  : const Icon(Icons.login_rounded, size: 20),
+                              label: Text(
+                                _submitting ? 'Signing In...' : 'Sign In',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.rs(14)),
+
+                    // Fingerprint / Touch ID / Face ID Quick Login Card
+                    Card(
+                      color: AppColors.warmCream,
+                      child: InkWell(
+                        key: const Key('login_biometric_btn'),
+                        onTap: isBusy ? null : _handleBiometricLogin,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.rs(16),
+                            vertical: context.rs(14),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: context.rs(48),
+                                height: context.rs(48),
+                                decoration: BoxDecoration(
+                                  gradient: AppColors.ctaGradient,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: _biometricSigningIn
+                                    ? const Center(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.5,
+                                            color: AppColors.pureWhite,
+                                          ),
+                                        ),
+                                      )
+                                    : Icon(
+                                        biometric.icon,
+                                        color: AppColors.pureWhite,
+                                        size: 26,
+                                      ),
+                              ),
+                              SizedBox(width: context.rs(14)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _biometricSigningIn
+                                          ? 'Signing in...'
+                                          : 'Sign in with ${biometric.primaryLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.titleSmall(
+                                        context,
+                                        color: AppColors.richMahogany,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _biometricSigningIn
+                                          ? 'Verifying your account & loading wallet...'
+                                          : auth.canUseBiometricLogin
+                                          ? 'Tap to unlock as ${returningUser!.firstName}'
+                                          : 'Enable during Sign Up or in Profile → Security',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.labelSmall(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                auth.canUseBiometricLogin
+                                    ? Icons.verified_user_rounded
+                                    : Icons.chevron_right_rounded,
+                                color: AppColors.richMahogany,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    SizedBox(height: context.rs(18)),
+
+                    // Sign Up Row
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Email, Username or Phone',
-                          style: AppTextStyles.labelLarge(
-                            context,
-                            color: AppColors.textPrimary,
-                          ),
+                          "Don't have an account?",
+                          style: AppTextStyles.bodySmall(context),
                         ),
-                        SizedBox(height: context.rs(8)),
-                        TextFormField(
-                          key: const Key('login_identifier_field'),
-                          controller: _identifierController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          validator: (v) {
-                            if (v == null || v.trim().length < 3) {
-                              return 'Enter your email, username, or phone number';
-                            }
-                            return null;
-                          },
-                          decoration: const InputDecoration(
-                            hintText: 'e.g. you@example.com or 08031234567',
-                            prefixIcon: Icon(
-                              Icons.person_outline_rounded,
+                        TextButton(
+                          key: const Key('go_to_signup_btn'),
+                          onPressed: () => context.push('/signup'),
+                          child: Text(
+                            'Create Account',
+                            style: AppTextStyles.labelLarge(
+                              context,
                               color: AppColors.richMahogany,
                             ),
-                          ),
-                        ),
-                        SizedBox(height: context.rs(16)),
-
-                        Text(
-                          'Password',
-                          style: AppTextStyles.labelLarge(
-                            context,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        SizedBox(height: context.rs(8)),
-                        TextFormField(
-                          key: const Key('login_password_field'),
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _handlePasswordLogin(),
-                          validator: (v) {
-                            if (v == null || v.length < 6) {
-                              return 'Password must be at least 6 characters';
-                            }
-                            return null;
-                          },
-                          decoration: InputDecoration(
-                            hintText: 'Enter your password',
-                            prefixIcon: const Icon(
-                              Icons.lock_outline_rounded,
-                              color: AppColors.richMahogany,
-                            ),
-                            suffixIcon: IconButton(
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _showForgotPasswordSheet,
-                            child: Text(
-                              'Forgot Password?',
-                              style: AppTextStyles.labelMedium(
-                                context,
-                                color: AppColors.richMahogany,
-                              ).copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: context.rs(6)),
-
-                        FilledButton.icon(
-                          key: const Key('login_submit_btn'),
-                          onPressed: isBusy ? null : _handlePasswordLogin,
-                          icon: _submitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: AppColors.pureWhite,
-                                  ),
-                                )
-                              : const Icon(Icons.login_rounded, size: 20),
-                          label: Text(
-                            _submitting ? 'Signing In...' : 'Sign In',
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-                SizedBox(height: context.rs(14)),
 
-                // Fingerprint / Touch ID / Face ID Quick Login Card
-                Card(
-                  color: AppColors.warmCream,
-                  child: InkWell(
-                    key: const Key('login_biometric_btn'),
-                    onTap: isBusy ? null : _handleBiometricLogin,
-                    borderRadius: BorderRadius.circular(18),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.rs(16),
-                        vertical: context.rs(14),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: context.rs(48),
-                            height: context.rs(48),
-                            decoration: BoxDecoration(
-                              gradient: AppColors.ctaGradient,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: _biometricSigningIn
-                                ? const Center(
-                                    child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        color: AppColors.pureWhite,
-                                      ),
-                                    ),
-                                  )
-                                : Icon(
-                                    biometric.icon,
-                                    color: AppColors.pureWhite,
-                                    size: 26,
-                                  ),
-                          ),
-                          SizedBox(width: context.rs(14)),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _biometricSigningIn
-                                      ? 'Signing in...'
-                                      : 'Sign in with ${biometric.primaryLabel}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.titleSmall(
-                                    context,
-                                    color: AppColors.richMahogany,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _biometricSigningIn
-                                      ? 'Verifying your account & loading wallet...'
-                                      : auth.canUseBiometricLogin
-                                      ? 'Tap to unlock as ${returningUser!.firstName}'
-                                      : 'Enable during Sign Up or in Profile → Security',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.labelSmall(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            auth.canUseBiometricLogin
-                                ? Icons.verified_user_rounded
-                                : Icons.chevron_right_rounded,
-                            color: AppColors.richMahogany,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                SizedBox(height: context.rs(18)),
-
-                // Sign Up Row
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      "Don't have an account?",
-                      style: AppTextStyles.bodySmall(context),
-                    ),
-                    TextButton(
-                      key: const Key('go_to_signup_btn'),
-                      onPressed: () => context.push('/signup'),
-                      child: Text(
-                        'Create Account',
-                        style: AppTextStyles.labelLarge(
-                          context,
-                          color: AppColors.richMahogany,
-                        ),
-                      ),
-                    ),
+                    SizedBox(height: context.rs(12)),
                   ],
                 ),
-
-                SizedBox(height: context.rs(12)),
-              ],
+              ),
             ),
-          ),
-        ),
           ),
           if (_biometricSigningIn)
             Positioned.fill(

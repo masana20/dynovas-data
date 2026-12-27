@@ -636,16 +636,13 @@ Future<bool> shareReceiptAsImage(
   await file.writeAsBytes(bytes, flush: true);
 
   if (!context.mounted) return false;
-  await Share.shareXFiles(
-    [
-      XFile(
-        file.path,
-        mimeType: 'image/png',
-        name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.png',
-      ),
-    ],
-    sharePositionOrigin: _shareOriginFor(context),
-  );
+  await Share.shareXFiles([
+    XFile(
+      file.path,
+      mimeType: 'image/png',
+      name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.png',
+    ),
+  ], sharePositionOrigin: _shareOriginFor(context));
   return true;
 }
 
@@ -672,15 +669,12 @@ Future<bool> shareReceiptAsPdf(
   await file.writeAsBytes(bytes, flush: true);
 
   if (!context.mounted) return false;
-  await Share.shareXFiles(
-    [
-      XFile(
-        file.path,
-        mimeType: 'application/pdf',
-        name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.pdf',
-      ),
-    ],
-    sharePositionOrigin: _shareOriginFor(context),
-  );
+  await Share.shareXFiles([
+    XFile(
+      file.path,
+      mimeType: 'application/pdf',
+      name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.pdf',
+    ),
+  ], sharePositionOrigin: _shareOriginFor(context));
   return true;
 }
