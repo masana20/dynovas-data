@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
@@ -279,17 +280,32 @@ class ProfileScreen extends ConsumerWidget {
             Center(
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
-                onTap: () {
-                  Clipboard.setData(
-                    const ClipboardData(text: 'https://masanatel.com'),
-                  );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'MASANATEL Technologies website copied (masanatel.com)',
+                onTap: () async {
+                  const targetUrl =
+                      'https://masanatel.com/?utm_source=dynovas_app&utm_medium=settings&utm_campaign=developed_by&ref=dynovasdata';
+                  final uri = Uri.parse(targetUrl);
+                  var opened = false;
+                  try {
+                    opened = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  } catch (_) {
+                    opened = false;
+                  }
+                  if (!opened && context.mounted) {
+                    await Clipboard.setData(
+                      const ClipboardData(text: targetUrl),
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not open browser. Copied masanatel.com link.',
+                        ),
                       ),
-                    ),
-                  );
+                    );
+                  }
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

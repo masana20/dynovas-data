@@ -1,4 +1,5 @@
 import 'package:dynovas_data/core/data/mock_data.dart';
+import 'package:dynovas_data/shared/widgets/receipt_export_service.dart';
 import 'package:dynovas_data/shared/widgets/transaction_result_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,9 +71,18 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Transaction Receipt'), findsOneWidget);
-    expect(find.text('Share Receipt'), findsOneWidget);
-    expect(find.text('Copy'), findsWidgets);
+    expect(find.text('Share Image'), findsOneWidget);
+    expect(find.text('Share PDF'), findsOneWidget);
+    expect(find.text('Copy Text'), findsOneWidget);
     expect(find.text('DYN-TEST-001'), findsOneWidget);
+
+    // Verify branded PDF generator produces valid PDF bytes
+    final pdfBytes = await buildReceiptPdfBytes(
+      tx,
+      token: '1234-5678-9012-3456-7890',
+    );
+    expect(pdfBytes.length, greaterThan(500));
+    expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
   });
 
   testWidgets('Shows non-dismissible Processing overlay while task runs', (

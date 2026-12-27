@@ -300,6 +300,8 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                           const SizedBox(height: 2),
                           Text(
                             _supportEmail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.titleSmall(
                               context,
                               color: AppColors.deepEspresso,
@@ -308,6 +310,7 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 10),
                     OutlinedButton.icon(
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: _supportEmail));
@@ -317,6 +320,14 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                           ),
                         );
                       },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       icon: const Icon(Icons.copy_outlined, size: 15),
                       label: const Text('Copy'),
                     ),
@@ -392,11 +403,12 @@ class _SupportChannelCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Text(
                             title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.titleSmall(
                               context,
@@ -406,6 +418,7 @@ class _SupportChannelCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Container(
+                          margin: const EdgeInsets.only(top: 1),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
                             vertical: 2,

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/mock_data.dart';
 import '../../core/utils/app_colors.dart';
 import '../../core/utils/app_text_styles.dart';
 import '../../core/utils/formatters.dart';
+import 'receipt_export_service.dart';
 
 /// Displays a sleek non-dismissible processing indicator dialog while a purchase
 /// API call runs (after Fingerprint/Face ID or PIN authorization), and closes it
@@ -219,33 +219,6 @@ String _buildReceiptCopyText(
     'https://dynovasdata.com',
   ];
   return lines.join('\n');
-}
-
-Future<void> _shareReceiptText(
-  BuildContext context,
-  DemoTransaction tx, {
-  String? token,
-  List<String> pins = const [],
-}) async {
-  final text = _buildReceiptCopyText(tx, token: token, pins: pins);
-  final box = context.findRenderObject() as RenderBox?;
-  final origin = box != null && box.hasSize
-      ? box.localToGlobal(Offset.zero) & box.size
-      : const Rect.fromLTWH(0, 0, 100, 100);
-  try {
-    await Share.share(
-      text,
-      subject: 'Dynovas Data Receipt — ${tx.reference}',
-      sharePositionOrigin: origin,
-    );
-  } catch (_) {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Receipt copied to clipboard.')),
-      );
-    }
-  }
 }
 
 /// Shows an instant Transaction Status Alert Dialog (Success / Pending / Refunded / Failed)
@@ -587,14 +560,14 @@ Future<void> showTransactionErrorDialog(
 }
 
 /// Branded live Digital Transaction Receipt bottom sheet — status-aware colors,
-/// Dynovas logo header, copyable Electricity Token / Exam PINs, Share & Copy Receipt.
+/// Dynovas logo header, copyable Electricity Token / Exam PINs, Share Image (PNG),
+/// Share PDF, and Copy Receipt.
 void showBrandedTransactionReceiptSheet(
   BuildContext context,
   DemoTransaction tx, {
   String? fallbackToken,
   List<String> fallbackPins = const [],
 }) {
-  final meta = _statusMetaFor(tx.normalizedStatus);
   final token = _extractToken(tx, fallbackToken: fallbackToken);
   final extractedPins = _extractExamPins(tx);
   final pins = extractedPins.isNotEmpty ? extractedPins : fallbackPins;
@@ -609,264 +582,444 @@ void showBrandedTransactionReceiptSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetCtx) {
-      return SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Branded Logo Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Image.asset(
-                    'assets/images/dynovas_data_logo_compact.png',
-                    height: 28,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => Text(
-                      'Dynovas Data',
-                      style: AppTextStyles.titleMedium(
-                        sheetCtx,
-                        color: AppColors.burntCopper,
-                      ).copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: meta.bgColor,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(meta.icon, size: 14, color: meta.color),
-                        const SizedBox(width: 4),
-                        Text(
-                          meta.badgeLabel,
-                          style: AppTextStyles.labelSmall(
-                            sheetCtx,
-                            color: meta.color,
-                          ).copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+      return _BrandedReceiptSheet(
+        hostContext: context,
+        tx: tx,
+        token: token,
+        pins: pins,
+      );
+    },
+  );
+}
 
-              // Center Status Hero
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: meta.bgColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(meta.icon, color: meta.color, size: 30),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Transaction Receipt',
-                style: AppTextStyles.labelMedium(
-                  sheetCtx,
-                  color: AppColors.textSecondary,
-                ).copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${tx.isCreditTx ? '+' : '-'}${DynovasFormatters.ngn(tx.amountNgn)}',
-                style:
-                    AppTextStyles.headlineMedium(
-                      sheetCtx,
-                      color: AppColors.deepEspresso,
-                    ).copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                tx.title,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium(
-                  sheetCtx,
-                  color: AppColors.textSecondary,
-                ).copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 16),
+class _BrandedReceiptSheet extends StatefulWidget {
+  const _BrandedReceiptSheet({
+    required this.hostContext,
+    required this.tx,
+    this.token,
+    this.pins = const [],
+  });
 
-              // Failure / Refund Note
-              if (tx.failureReason != null &&
-                  tx.failureReason!.trim().isNotEmpty) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: meta.bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: meta.color.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: Text(
-                    tx.failureReason!.trim(),
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySmall(sheetCtx, color: meta.color),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
+  final BuildContext hostContext;
+  final DemoTransaction tx;
+  final String? token;
+  final List<String> pins;
 
-              // Electricity Token Copy Card
-              if (token != null) ...[
-                _HighlightCopyBox(
-                  label: 'ELECTRICITY TOKEN / e-PIN',
-                  value: token,
-                  onCopied: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Token copied to clipboard.'),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-              ],
+  @override
+  State<_BrandedReceiptSheet> createState() => _BrandedReceiptSheetState();
+}
 
-              // Exam PINs Copy Card
-              if (pins.isNotEmpty) ...[
-                _HighlightCopyBox(
-                  label: pins.length == 1
-                      ? 'GENERATED EXAM PIN'
-                      : 'GENERATED EXAM PINs',
-                  value: pins.join('\n'),
-                  onCopied: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Exam PIN(s) copied.')),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-              ],
+class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
+  final GlobalKey _receiptBoundaryKey = GlobalKey();
+  bool _exportingImage = false;
+  bool _exportingPdf = false;
 
-              // Receipt Details Box
-              Container(
+  void _showSnack(String msg) {
+    final targetCtx = widget.hostContext.mounted ? widget.hostContext : context;
+    if (!targetCtx.mounted) return;
+    ScaffoldMessenger.of(targetCtx).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _handleShareImage() async {
+    if (_exportingImage || _exportingPdf) return;
+    setState(() => _exportingImage = true);
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final ok = await shareReceiptAsImage(
+        context,
+        boundaryKey: _receiptBoundaryKey,
+        transaction: widget.tx,
+        summaryText: _buildReceiptCopyText(
+          widget.tx,
+          token: widget.token,
+          pins: widget.pins,
+        ),
+      );
+      if (!ok) {
+        _showSnack('Unable to capture receipt image. Please try again.');
+      }
+    } catch (_) {
+      _showSnack('Could not share receipt image right now.');
+    } finally {
+      if (mounted) setState(() => _exportingImage = false);
+    }
+  }
+
+  Future<void> _handleSharePdf() async {
+    if (_exportingImage || _exportingPdf) return;
+    setState(() => _exportingPdf = true);
+    try {
+      final ok = await shareReceiptAsPdf(
+        context,
+        transaction: widget.tx,
+        token: widget.token,
+        pins: widget.pins,
+      );
+      if (!ok) {
+        _showSnack('Unable to generate PDF receipt. Please try again.');
+      }
+    } catch (_) {
+      _showSnack('Could not share PDF receipt right now.');
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = widget.tx;
+    final token = widget.token;
+    final pins = widget.pins;
+    final meta = _statusMetaFor(tx.normalizedStatus);
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Capturable Branded Receipt Card (exported cleanly as 3x HD PNG)
+            RepaintBoundary(
+              key: _receiptBoundaryKey,
+              child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.warmCream,
-                  borderRadius: BorderRadius.circular(16),
+                  color: AppColors.pureWhite,
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppColors.warmBorder),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _SummaryRow(label: 'Service', value: tx.title),
-                    _SummaryRow(label: 'Provider', value: tx.provider),
-                    if (tx.recipient.isNotEmpty)
-                      _SummaryRow(label: 'Recipient', value: tx.recipient),
-                    _SummaryRow(
-                      label: 'Amount',
-                      value: DynovasFormatters.ngn(tx.amountNgn),
-                    ),
-                    if (tx.balanceAfterNgn != null)
-                      _SummaryRow(
-                        label: 'Balance After',
-                        value: DynovasFormatters.ngn(tx.balanceAfterNgn!),
+                    // Branded Top Accent Bar
+                    Container(
+                      height: 6,
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            AppColors.deepEspresso,
+                            AppColors.burntCopper,
+                            AppColors.warmCaramel,
+                          ],
+                        ),
                       ),
-                    _SummaryRow(label: 'Reference', value: tx.reference),
-                    _SummaryRow(
-                      label: 'Date & Time',
-                      value: DynovasFormatters.fullDate(tx.timestamp),
-                      isLast: true,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Branded Logo Header
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Image.asset(
+                                'assets/images/dynovas_data_logo_compact.png',
+                                height: 28,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => Text(
+                                  'Dynovas Data',
+                                  style: AppTextStyles.titleMedium(
+                                    context,
+                                    color: AppColors.burntCopper,
+                                  ).copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: meta.bgColor,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      meta.icon,
+                                      size: 14,
+                                      color: meta.color,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      meta.badgeLabel,
+                                      style: AppTextStyles.labelSmall(
+                                        context,
+                                        color: meta.color,
+                                      ).copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Center Status Hero
+                          Container(
+                            width: 54,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: meta.bgColor,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(meta.icon, color: meta.color, size: 30),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Transaction Receipt',
+                            style: AppTextStyles.labelMedium(
+                              context,
+                              color: AppColors.textSecondary,
+                            ).copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${tx.isCreditTx ? '+' : '-'}${DynovasFormatters.ngn(tx.amountNgn)}',
+                            style:
+                                AppTextStyles.headlineMedium(
+                                  context,
+                                  color: AppColors.deepEspresso,
+                                ).copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tx.title,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.bodyMedium(
+                              context,
+                              color: AppColors.textSecondary,
+                            ).copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Failure / Refund Note
+                          if (tx.failureReason != null &&
+                              tx.failureReason!.trim().isNotEmpty) ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: meta.bgColor,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: meta.color.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Text(
+                                tx.failureReason!.trim(),
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodySmall(
+                                  context,
+                                  color: meta.color,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
+                          // Electricity Token Copy Card
+                          if (token != null) ...[
+                            _HighlightCopyBox(
+                              label: 'ELECTRICITY TOKEN / e-PIN',
+                              value: token,
+                              onCopied: () =>
+                                  _showSnack('Token copied to clipboard.'),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
+                          // Exam PINs Copy Card
+                          if (pins.isNotEmpty) ...[
+                            _HighlightCopyBox(
+                              label: pins.length == 1
+                                  ? 'GENERATED EXAM PIN'
+                                  : 'GENERATED EXAM PINs',
+                              value: pins.join('\n'),
+                              onCopied: () => _showSnack('Exam PIN(s) copied.'),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+
+                          // Receipt Details Box
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppColors.warmCream,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.warmBorder),
+                            ),
+                            child: Column(
+                              children: [
+                                _SummaryRow(label: 'Service', value: tx.title),
+                                _SummaryRow(
+                                  label: 'Provider',
+                                  value: tx.provider,
+                                ),
+                                if (tx.recipient.isNotEmpty)
+                                  _SummaryRow(
+                                    label: 'Recipient',
+                                    value: tx.recipient,
+                                  ),
+                                _SummaryRow(
+                                  label: 'Amount',
+                                  value: DynovasFormatters.ngn(tx.amountNgn),
+                                ),
+                                if (tx.balanceAfterNgn != null)
+                                  _SummaryRow(
+                                    label: 'Balance After',
+                                    value: DynovasFormatters.ngn(
+                                      tx.balanceAfterNgn!,
+                                    ),
+                                  ),
+                                _SummaryRow(
+                                  label: 'Reference',
+                                  value: tx.reference,
+                                ),
+                                _SummaryRow(
+                                  label: 'Date & Time',
+                                  value: DynovasFormatters.fullDate(
+                                    tx.timestamp,
+                                  ),
+                                  isLast: true,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Dynovas Integrated Limited • Instant Digital Receipt • dynovasdata.com',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.labelSmall(
+                              context,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Dynovas Data • Instant Digital Receipt • dynovasdata.com',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.labelSmall(
-                  sheetCtx,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 16),
+            ),
+            const SizedBox(height: 16),
 
-              // Action Buttons: Share Receipt (native WhatsApp/SMS/etc.) + Copy + Close
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Clipboard.setData(
-                          ClipboardData(
-                            text: _buildReceiptCopyText(
-                              tx,
-                              token: token,
-                              pins: pins,
+            // Primary Export Actions: Share Image (PNG) + Share PDF
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: (_exportingImage || _exportingPdf)
+                        ? null
+                        : _handleShareImage,
+                    icon: _exportingImage
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.pureWhite,
                             ),
-                          ),
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Receipt copied to clipboard.'),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 17),
-                      label: const Text('Copy'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                          )
+                        : const Icon(Icons.image_rounded, size: 18),
+                    label: Text(
+                      _exportingImage ? 'Creating...' : 'Share Image',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.burntCopper,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed: () => _shareReceiptText(
-                        sheetCtx,
-                        tx,
-                        token: token,
-                        pins: pins,
-                      ),
-                      icon: const Icon(Icons.share_rounded, size: 17),
-                      label: const Text('Share Receipt'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.burntCopper,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.of(sheetCtx).pop(),
-                  child: const Text('Close'),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: (_exportingImage || _exportingPdf)
+                        ? null
+                        : _handleSharePdf,
+                    icon: _exportingPdf
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.pureWhite,
+                            ),
+                          )
+                        : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    label: Text(_exportingPdf ? 'Creating...' : 'Share PDF'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.deepEspresso,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Secondary Row: Copy Text + Close
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: _buildReceiptCopyText(
+                            tx,
+                            token: token,
+                            pins: pins,
+                          ),
+                        ),
+                      );
+                      _showSnack('Receipt copied to clipboard.');
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 17),
+                    label: const Text('Copy Text'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _HighlightCopyBox extends StatelessWidget {
