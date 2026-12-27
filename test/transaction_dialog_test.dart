@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Customer / Shop'), findsOneWidget);
     expect(find.text('Share Image'), findsOneWidget);
     expect(find.text('Share PDF'), findsOneWidget);
-    expect(find.text('Copy Text'), findsOneWidget);
+    expect(find.text('Copy Text'), findsNothing);
     expect(find.text('DYN-TEST-001'), findsOneWidget);
 
     // Switch to Customer / Shop Receipt -> hides Balance After and hides wholesale price by default

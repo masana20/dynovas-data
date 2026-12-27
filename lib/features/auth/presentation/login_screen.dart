@@ -29,6 +29,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
   bool _obscurePassword = true;
   bool _submitting = false;
+  bool _biometricSigningIn = false;
   bool _autoBiometricAttempted = false;
 
   @override
@@ -130,21 +131,46 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   Future<void> _handleBiometricLogin() async {
+    if (_submitting || _biometricSigningIn) return;
     FocusScope.of(context).unfocus();
-    final result = await ref.read(authProvider.notifier).loginWithBiometrics();
-    if (!mounted) return;
-    if (result.success) {
-      await _afterLoginSync();
+    try {
+      final result = await ref
+          .read(authProvider.notifier)
+          .loginWithBiometrics(
+            onBiometricVerified: () {
+              if (mounted) {
+                setState(() => _biometricSigningIn = true);
+              }
+            },
+          );
       if (!mounted) return;
-      if (!ref
-          .read(notificationsProvider.notifier)
-          .consumePendingNavigation()) {
-        context.go('/home');
+      if (result.success) {
+        if (!_biometricSigningIn) {
+          setState(() => _biometricSigningIn = true);
+        }
+        await _afterLoginSync();
+        if (!mounted) return;
+        if (!ref
+            .read(notificationsProvider.notifier)
+            .consumePendingNavigation()) {
+          context.go('/home');
+        }
+      } else if (result.message != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(result.message!)));
       }
-    } else if (result.message != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(result.message!)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not complete biometric sign-in. Try again.'),
+        ),
+      );
+    } finally {
+      if (mounted && _biometricSigningIn) {
+        setState(() => _biometricSigningIn = false);
+      }
     }
   }
 
@@ -184,10 +210,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final biometric = auth.biometricAvailability;
     final returningUser = auth.savedUser;
 
+    final isBusy = _submitting || _biometricSigningIn;
+
     return Scaffold(
       backgroundColor: AppColors.warmSurfaceTint,
-      body: SafeArea(
-        child: SingleChildScrollView(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: SingleChildScrollView(
           padding: context.pagePadding,
           child: Form(
             key: _formKey,
@@ -320,8 +350,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
                         FilledButton.icon(
                           key: const Key('login_submit_btn'),
-                          onPressed: _submitting ? null : _handlePasswordLogin,
-                          icon: const Icon(Icons.login_rounded, size: 20),
+                          onPressed: isBusy ? null : _handlePasswordLogin,
+                          icon: _submitting
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: AppColors.pureWhite,
+                                  ),
+                                )
+                              : const Icon(Icons.login_rounded, size: 20),
                           label: Text(
                             _submitting ? 'Signing In...' : 'Sign In',
                           ),
@@ -337,7 +376,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   color: AppColors.warmCream,
                   child: InkWell(
                     key: const Key('login_biometric_btn'),
-                    onTap: _handleBiometricLogin,
+                    onTap: isBusy ? null : _handleBiometricLogin,
                     borderRadius: BorderRadius.circular(18),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
@@ -353,11 +392,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               gradient: AppColors.ctaGradient,
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: Icon(
-                              biometric.icon,
-                              color: AppColors.pureWhite,
-                              size: 26,
-                            ),
+                            child: _biometricSigningIn
+                                ? const Center(
+                                    child: SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: AppColors.pureWhite,
+                                      ),
+                                    ),
+                                  )
+                                : Icon(
+                                    biometric.icon,
+                                    color: AppColors.pureWhite,
+                                    size: 26,
+                                  ),
                           ),
                           SizedBox(width: context.rs(14)),
                           Expanded(
@@ -365,7 +415,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Sign in with ${biometric.primaryLabel}',
+                                  _biometricSigningIn
+                                      ? 'Signing in...'
+                                      : 'Sign in with ${biometric.primaryLabel}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTextStyles.titleSmall(
@@ -375,7 +427,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  auth.canUseBiometricLogin
+                                  _biometricSigningIn
+                                      ? 'Verifying your account & loading wallet...'
+                                      : auth.canUseBiometricLogin
                                       ? 'Tap to unlock as ${returningUser!.firstName}'
                                       : 'Enable during Sign Up or in Profile → Security',
                                   maxLines: 2,
@@ -428,6 +482,69 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ),
           ),
         ),
+          ),
+          if (_biometricSigningIn)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.45),
+                child: Center(
+                  child: Container(
+                    key: const Key('biometric_login_spinner_overlay'),
+                    margin: const EdgeInsets.symmetric(horizontal: 32),
+                    padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    decoration: BoxDecoration(
+                      color: AppColors.pureWhite,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.16),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 62,
+                          height: 62,
+                          padding: const EdgeInsets.all(14),
+                          decoration: const BoxDecoration(
+                            color: AppColors.softCopperTint,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 3.2,
+                            color: AppColors.burntCopper,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Signing In...',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.titleMedium(
+                            context,
+                            color: AppColors.deepEspresso,
+                          ).copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Verifying your account & loading your wallet. Please wait...',
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodySmall(
+                            context,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -490,7 +490,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  Future<BiometricAuthResult> loginWithBiometrics() async {
+  Future<BiometricAuthResult> loginWithBiometrics({
+    VoidCallback? onBiometricVerified,
+  }) async {
     if (!state.biometricEnabled || state.savedUser == null) {
       return const BiometricAuthResult(
         success: false,
@@ -507,6 +509,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (!result.success) {
       return result;
     }
+
+    onBiometricVerified?.call();
 
     final prefs = await SharedPreferences.getInstance();
 

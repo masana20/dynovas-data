@@ -196,47 +196,6 @@ String? _extractToken(DemoTransaction tx, {String? fallbackToken}) {
   return null;
 }
 
-String _buildReceiptCopyText(
-  DemoTransaction tx, {
-  String? token,
-  List<String> pins = const [],
-  ReceiptDisplayOptions options = const ReceiptDisplayOptions(),
-}) {
-  final displayedAmount = options.displayedAmountNgn(tx);
-  final volume = extractDataVolume(tx);
-  final validity = extractDataValidity(tx);
-  final deliveryMessage = extractDeliveryMessage(tx);
-  final header = options.cleanShopName != null
-      ? '${options.cleanShopName!.toUpperCase()} — CUSTOMER RECEIPT'
-      : (options.isShopReceipt
-            ? 'DYNOVAS DATA — CUSTOMER DELIVERY RECEIPT'
-            : 'DYNOVAS DATA — TRANSACTION RECEIPT');
-
-  final lines = <String>[
-    header,
-    '----------------------------------',
-    'Status: ${tx.status}',
-    'Service: ${tx.title}',
-    if (volume != null) 'Data Plan: $volume',
-    if (validity != null) 'Validity: $validity',
-    'Provider: ${tx.provider}',
-    if (tx.recipient.isNotEmpty) 'Recipient: ${tx.recipient}',
-    if (displayedAmount != null)
-      'Amount: ${options.isShopReceipt ? '' : (tx.isCreditTx ? '+' : '-')}${DynovasFormatters.ngn(displayedAmount)}',
-    if (options.showBalanceAfter && tx.balanceAfterNgn != null)
-      'Balance After: ${DynovasFormatters.ngn(tx.balanceAfterNgn!)}',
-    'Reference: ${tx.reference}',
-    'Date: ${DynovasFormatters.fullDate(tx.timestamp)}',
-    if (deliveryMessage != null && tx.normalizedStatus == 'successful')
-      'Delivery Proof: $deliveryMessage',
-    if (token != null && token.isNotEmpty) 'Token: $token',
-    if (pins.isNotEmpty) 'PIN(s): ${pins.join(' | ')}',
-    '----------------------------------',
-    'https://dynovasdata.com',
-  ];
-  return lines.join('\n');
-}
-
 /// Shows an instant Transaction Status Alert Dialog (Success / Pending / Refunded / Failed)
 /// right after a purchase finishes, with 1-tap access to the full Digital Receipt.
 Future<void> showTransactionResultDialog(
@@ -671,12 +630,6 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
         context,
         boundaryKey: _receiptBoundaryKey,
         transaction: widget.tx,
-        summaryText: _buildReceiptCopyText(
-          widget.tx,
-          token: widget.token,
-          pins: widget.pins,
-          options: _options,
-        ),
       );
       if (!ok) {
         _showSnack('Unable to capture receipt image. Please try again.');
@@ -1290,45 +1243,19 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
             ),
             const SizedBox(height: 10),
 
-            // Secondary Row: Copy Text + Close
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(
-                        ClipboardData(
-                          text: _buildReceiptCopyText(
-                            tx,
-                            token: token,
-                            pins: pins,
-                            options: options,
-                          ),
-                        ),
-                      );
-                      _showSnack('Receipt copied to clipboard.');
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 17),
-                    label: const Text('Copy Text'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
+            // Secondary Action: Close
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                    ),
-                    child: const Text('Close'),
-                  ),
-                ),
-              ],
+                child: const Text('Close'),
+              ),
             ),
           ],
         ),

@@ -625,7 +625,6 @@ Future<bool> shareReceiptAsImage(
   BuildContext context, {
   required GlobalKey boundaryKey,
   required DemoTransaction transaction,
-  required String summaryText,
 }) async {
   final bytes = await captureReceiptPngBytes(boundaryKey);
   if (bytes == null || bytes.isEmpty) return false;
@@ -645,8 +644,6 @@ Future<bool> shareReceiptAsImage(
         name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.png',
       ),
     ],
-    text: summaryText,
-    subject: 'Dynovas Data Receipt — ${transaction.reference}',
     sharePositionOrigin: _shareOriginFor(context),
   );
   return true;
@@ -683,8 +680,6 @@ Future<bool> shareReceiptAsPdf(
         name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.pdf',
       ),
     ],
-    text: 'Dynovas Data Receipt — ${transaction.reference}',
-    subject: 'Dynovas Data Receipt — ${transaction.reference}',
     sharePositionOrigin: _shareOriginFor(context),
   );
   return true;
