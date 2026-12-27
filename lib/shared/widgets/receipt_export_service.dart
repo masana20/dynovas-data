@@ -12,6 +12,77 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/data/mock_data.dart';
 import '../../core/utils/formatters.dart';
 
+enum ReceiptPriceDisplay { showOriginal, hidePrice, customPrice }
+
+class ReceiptDisplayOptions {
+  const ReceiptDisplayOptions({
+    this.isShopReceipt = false,
+    this.priceDisplay = ReceiptPriceDisplay.showOriginal,
+    this.customPriceNgn,
+    this.shopName,
+  });
+
+  final bool isShopReceipt;
+  final ReceiptPriceDisplay priceDisplay;
+  final int? customPriceNgn;
+  final String? shopName;
+
+  bool get showBalanceAfter => !isShopReceipt;
+
+  bool get showPrice =>
+      !isShopReceipt || priceDisplay != ReceiptPriceDisplay.hidePrice;
+
+  int? displayedAmountNgn(DemoTransaction tx) {
+    if (!showPrice) return null;
+    if (isShopReceipt &&
+        priceDisplay == ReceiptPriceDisplay.customPrice &&
+        customPriceNgn != null &&
+        customPriceNgn! > 0) {
+      return customPriceNgn;
+    }
+    return tx.amountNgn;
+  }
+
+  String? get cleanShopName {
+    final s = shopName?.trim();
+    return (s != null && s.isNotEmpty) ? s : null;
+  }
+}
+
+String? extractDeliveryMessage(DemoTransaction tx) {
+  final direct = tx.meta['deliveryMessage']?.toString().trim();
+  if (direct != null && direct.isNotEmpty) return direct;
+  final vr = tx.meta['vendorRaw'];
+  if (vr is Map) {
+    for (final key in const ['response', 'api_response', 'message', 'msg']) {
+      final raw = vr[key]?.toString().trim();
+      if (raw != null && raw.length >= 6) {
+        final shareIdx = raw.indexOf('Share link http');
+        return shareIdx > 10 ? raw.substring(0, shareIdx).trim() : raw;
+      }
+    }
+  }
+  return null;
+}
+
+String? extractDataVolume(DemoTransaction tx) {
+  final v = tx.meta['volume']?.toString().trim();
+  if (v != null && v.isNotEmpty) return v;
+  return null;
+}
+
+String? extractDataValidity(DemoTransaction tx) {
+  final v = tx.meta['validity']?.toString().trim();
+  if (v != null && v.isNotEmpty) return v;
+  return null;
+}
+
+String? extractPlanType(DemoTransaction tx) {
+  final v = tx.meta['category']?.toString().trim();
+  if (v != null && v.isNotEmpty) return v;
+  return null;
+}
+
 String _safeFileRef(String ref) {
   final cleaned = ref.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
   return cleaned.isEmpty ? 'receipt' : cleaned;
@@ -27,7 +98,6 @@ String _pdfSafeText(String input) {
 }
 
 String _pdfMoney(int amountNgn) {
-  // Standard PDF Helvetica lacks the Naira symbol (₦); use NGN so every PDF viewer renders cleanly.
   final formatted = DynovasFormatters.ngn(amountNgn).replaceAll('₦', '');
   return 'NGN $formatted';
 }
@@ -58,16 +128,16 @@ PdfColor _pdfStatusBgColor(String normalizedStatus) {
   }
 }
 
-String _statusLabelForPdf(String normalizedStatus) {
+String _statusLabelForPdf(String normalizedStatus, {bool isShop = false}) {
   switch (normalizedStatus) {
     case 'pending':
       return 'PROCESSING / PENDING';
     case 'refunded':
-      return 'REFUNDED TO WALLET';
+      return 'REFUNDED';
     case 'failed':
       return 'FAILED';
     default:
-      return 'SUCCESSFUL';
+      return isShop ? 'DELIVERED / SUCCESSFUL' : 'SUCCESSFUL';
   }
 }
 
@@ -94,10 +164,11 @@ Future<Uint8List> buildReceiptPdfBytes(
   DemoTransaction tx, {
   String? token,
   List<String> pins = const [],
+  ReceiptDisplayOptions options = const ReceiptDisplayOptions(),
 }) async {
   final doc = pw.Document(
     title: 'Dynovas Data Receipt - ${tx.reference}',
-    author: 'Dynovas Integrated Limited',
+    author: options.cleanShopName ?? 'Dynovas Integrated Limited',
   );
 
   pw.MemoryImage? logoImage;
@@ -117,22 +188,47 @@ Future<Uint8List> buildReceiptPdfBytes(
   const textSecondary = PdfColor.fromInt(0xFF6B7280);
   const tokenBg = PdfColor.fromInt(0xFFFDF4EC);
   const tokenBorder = PdfColor.fromInt(0xFFE8C5A8);
+  const confirmBg = PdfColor.fromInt(0xFFF0FDF4);
+  const confirmBorder = PdfColor.fromInt(0xFFBBF7D0);
+  const confirmText = PdfColor.fromInt(0xFF15803D);
 
   final normalizedStatus = tx.normalizedStatus;
   final statusColor = _pdfStatusColor(normalizedStatus);
   final statusBg = _pdfStatusBgColor(normalizedStatus);
-  final statusLabel = _statusLabelForPdf(normalizedStatus);
+  final statusLabel = _statusLabelForPdf(
+    normalizedStatus,
+    isShop: options.isShopReceipt,
+  );
+
+  final displayedAmount = options.displayedAmountNgn(tx);
+  final volume = extractDataVolume(tx);
+  final validity = extractDataValidity(tx);
+  final planType = extractPlanType(tx);
+  final deliveryMessage = extractDeliveryMessage(tx);
+  final shopName = options.cleanShopName;
 
   final rows = <(String, String)>[
     ('Service', _pdfSafeText(tx.title)),
-    ('Provider', _pdfSafeText(tx.provider)),
+    if (volume != null)
+      (
+        'Data Bundle',
+        _pdfSafeText(planType != null ? '$volume ($planType)' : volume),
+      ),
+    if (validity != null) ('Validity', _pdfSafeText(validity)),
+    ('Network / Provider', _pdfSafeText(tx.provider)),
     if (tx.recipient.isNotEmpty) ('Recipient', _pdfSafeText(tx.recipient)),
-    ('Amount', _pdfMoney(tx.amountNgn)),
-    if (tx.balanceAfterNgn != null)
+    if (displayedAmount != null) ('Amount', _pdfMoney(displayedAmount)),
+    if (options.showBalanceAfter && tx.balanceAfterNgn != null)
       ('Balance After', _pdfMoney(tx.balanceAfterNgn!)),
     ('Reference', _pdfSafeText(tx.reference)),
     ('Date & Time', _pdfSafeText(DynovasFormatters.fullDate(tx.timestamp))),
   ];
+
+  final heroHeadline = displayedAmount != null
+      ? '${options.isShopReceipt ? '' : (tx.isCreditTx ? '+' : '-')}${_pdfMoney(displayedAmount)}'
+      : (volume != null
+            ? _pdfSafeText('$volume ${tx.provider} DATA')
+            : _pdfSafeText(tx.title));
 
   doc.addPage(
     pw.Page(
@@ -165,31 +261,40 @@ Future<Uint8List> buildReceiptPdfBytes(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: pw.CrossAxisAlignment.center,
                   children: [
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          'DYNOVAS DATA',
-                          style: pw.TextStyle(
-                            color: PdfColors.white,
-                            fontSize: 15,
-                            fontWeight: pw.FontWeight.bold,
-                            letterSpacing: 0.8,
+                    pw.Expanded(
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(
+                            _pdfSafeText(
+                              shopName != null
+                                  ? shopName.toUpperCase()
+                                  : 'DYNOVAS DATA',
+                            ),
+                            style: pw.TextStyle(
+                              color: PdfColors.white,
+                              fontSize: 14,
+                              fontWeight: pw.FontWeight.bold,
+                              letterSpacing: 0.7,
+                            ),
                           ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'OFFICIAL TRANSACTION RECEIPT',
-                          style: pw.TextStyle(
-                            color: PdfColor.fromInt(0xFFF3C6A5),
-                            fontSize: 8,
-                            fontWeight: pw.FontWeight.bold,
-                            letterSpacing: 0.6,
+                          pw.SizedBox(height: 2),
+                          pw.Text(
+                            options.isShopReceipt
+                                ? 'CUSTOMER DELIVERY RECEIPT'
+                                : 'OFFICIAL TRANSACTION RECEIPT',
+                            style: pw.TextStyle(
+                              color: PdfColor.fromInt(0xFFF3C6A5),
+                              fontSize: 8,
+                              fontWeight: pw.FontWeight.bold,
+                              letterSpacing: 0.6,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    if (logoImage != null)
+                    if (logoImage != null) ...[
+                      pw.SizedBox(width: 8),
                       pw.Container(
                         padding: const pw.EdgeInsets.symmetric(
                           horizontal: 8,
@@ -201,6 +306,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                         ),
                         child: pw.Image(logoImage, height: 22),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -210,7 +316,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.center,
                   children: [
-                    // Status Pill
+                    // Status Pill (borderRadius <= height/2 so package:pdf draws clean corners)
                     pw.Container(
                       padding: const pw.EdgeInsets.symmetric(
                         horizontal: 12,
@@ -218,7 +324,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                       ),
                       decoration: pw.BoxDecoration(
                         color: statusBg,
-                        borderRadius: pw.BorderRadius.circular(99),
+                        borderRadius: pw.BorderRadius.circular(8),
                         border: pw.Border.all(color: statusColor, width: 0.8),
                       ),
                       child: pw.Text(
@@ -233,25 +339,70 @@ Future<Uint8List> buildReceiptPdfBytes(
                     ),
                     pw.SizedBox(height: 10),
 
-                    // Amount Hero
+                    // Hero (Amount or Data Plan Delivered)
                     pw.Text(
-                      '${tx.isCreditTx ? '+' : '-'}${_pdfMoney(tx.amountNgn)}',
+                      heroHeadline,
+                      textAlign: pw.TextAlign.center,
                       style: pw.TextStyle(
                         color: espresso,
-                        fontSize: 22,
+                        fontSize: displayedAmount != null ? 22 : 18,
                         fontWeight: pw.FontWeight.bold,
                       ),
                     ),
                     pw.SizedBox(height: 4),
                     pw.Text(
-                      _pdfSafeText(tx.title),
+                      _pdfSafeText(
+                        displayedAmount == null && validity != null
+                            ? '${tx.title} | Valid $validity'
+                            : tx.title,
+                      ),
                       textAlign: pw.TextAlign.center,
                       style: pw.TextStyle(
                         color: textSecondary,
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: pw.FontWeight.bold,
                       ),
                     ),
+
+                    // Real Network Delivery Confirmation Box
+                    if (deliveryMessage != null &&
+                        normalizedStatus == 'successful') ...[
+                      pw.SizedBox(height: 10),
+                      pw.Container(
+                        width: double.infinity,
+                        padding: const pw.EdgeInsets.all(9),
+                        decoration: pw.BoxDecoration(
+                          color: confirmBg,
+                          borderRadius: pw.BorderRadius.circular(8),
+                          border: pw.Border.all(
+                            color: confirmBorder,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: pw.Column(
+                          children: [
+                            pw.Text(
+                              'NETWORK DELIVERY CONFIRMATION',
+                              style: pw.TextStyle(
+                                color: confirmText,
+                                fontSize: 7.5,
+                                fontWeight: pw.FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            pw.SizedBox(height: 3),
+                            pw.Text(
+                              _pdfSafeText(deliveryMessage),
+                              textAlign: pw.TextAlign.center,
+                              style: const pw.TextStyle(
+                                color: confirmText,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     // Failure / Refund Note
                     if (tx.failureReason != null &&
@@ -350,7 +501,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                       ),
                     ],
 
-                    pw.SizedBox(height: 14),
+                    pw.SizedBox(height: 12),
 
                     // Details Card
                     pw.Container(
@@ -365,7 +516,9 @@ Future<Uint8List> buildReceiptPdfBytes(
                         children: [
                           for (var i = 0; i < rows.length; i++)
                             pw.Container(
-                              padding: pw.EdgeInsets.symmetric(vertical: 5),
+                              padding: const pw.EdgeInsets.symmetric(
+                                vertical: 4.5,
+                              ),
                               decoration: i == rows.length - 1
                                   ? null
                                   : const pw.BoxDecoration(
@@ -385,7 +538,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                                     rows[i].$1,
                                     style: const pw.TextStyle(
                                       color: textSecondary,
-                                      fontSize: 9.5,
+                                      fontSize: 9.2,
                                     ),
                                   ),
                                   pw.SizedBox(width: 10),
@@ -395,7 +548,7 @@ Future<Uint8List> buildReceiptPdfBytes(
                                       textAlign: pw.TextAlign.right,
                                       style: pw.TextStyle(
                                         color: espresso,
-                                        fontSize: 9.5,
+                                        fontSize: 9.2,
                                         fontWeight: pw.FontWeight.bold,
                                       ),
                                     ),
@@ -429,7 +582,9 @@ Future<Uint8List> buildReceiptPdfBytes(
                 child: pw.Column(
                   children: [
                     pw.Text(
-                      'DYNOVAS INTEGRATED LIMITED (RC 9291975)',
+                      shopName != null
+                          ? _pdfSafeText('$shopName | Powered by Dynovas Data')
+                          : 'DYNOVAS INTEGRATED LIMITED (RC 9291975)',
                       style: pw.TextStyle(
                         color: espresso,
                         fontSize: 8,
@@ -503,11 +658,13 @@ Future<bool> shareReceiptAsPdf(
   required DemoTransaction transaction,
   String? token,
   List<String> pins = const [],
+  ReceiptDisplayOptions options = const ReceiptDisplayOptions(),
 }) async {
   final bytes = await buildReceiptPdfBytes(
     transaction,
     token: token,
     pins: pins,
+    options: options,
   );
   if (bytes.isEmpty) return false;
 
@@ -526,7 +683,7 @@ Future<bool> shareReceiptAsPdf(
         name: 'dynovas_receipt_${_safeFileRef(transaction.reference)}.pdf',
       ),
     ],
-    text: 'Dynovas Data Official Receipt — ${transaction.reference}',
+    text: 'Dynovas Data Receipt — ${transaction.reference}',
     subject: 'Dynovas Data Receipt — ${transaction.reference}',
     sharePositionOrigin: _shareOriginFor(context),
   );

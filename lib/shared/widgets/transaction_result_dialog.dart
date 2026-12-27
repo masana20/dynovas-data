@@ -200,19 +200,35 @@ String _buildReceiptCopyText(
   DemoTransaction tx, {
   String? token,
   List<String> pins = const [],
+  ReceiptDisplayOptions options = const ReceiptDisplayOptions(),
 }) {
+  final displayedAmount = options.displayedAmountNgn(tx);
+  final volume = extractDataVolume(tx);
+  final validity = extractDataValidity(tx);
+  final deliveryMessage = extractDeliveryMessage(tx);
+  final header = options.cleanShopName != null
+      ? '${options.cleanShopName!.toUpperCase()} — CUSTOMER RECEIPT'
+      : (options.isShopReceipt
+            ? 'DYNOVAS DATA — CUSTOMER DELIVERY RECEIPT'
+            : 'DYNOVAS DATA — TRANSACTION RECEIPT');
+
   final lines = <String>[
-    'DYNOVAS DATA — TRANSACTION RECEIPT',
+    header,
     '----------------------------------',
     'Status: ${tx.status}',
     'Service: ${tx.title}',
+    if (volume != null) 'Data Plan: $volume',
+    if (validity != null) 'Validity: $validity',
     'Provider: ${tx.provider}',
     if (tx.recipient.isNotEmpty) 'Recipient: ${tx.recipient}',
-    'Amount: ${tx.isCreditTx ? '+' : '-'}${DynovasFormatters.ngn(tx.amountNgn)}',
-    if (tx.balanceAfterNgn != null)
+    if (displayedAmount != null)
+      'Amount: ${options.isShopReceipt ? '' : (tx.isCreditTx ? '+' : '-')}${DynovasFormatters.ngn(displayedAmount)}',
+    if (options.showBalanceAfter && tx.balanceAfterNgn != null)
       'Balance After: ${DynovasFormatters.ngn(tx.balanceAfterNgn!)}',
     'Reference: ${tx.reference}',
     'Date: ${DynovasFormatters.fullDate(tx.timestamp)}',
+    if (deliveryMessage != null && tx.normalizedStatus == 'successful')
+      'Delivery Proof: $deliveryMessage',
     if (token != null && token.isNotEmpty) 'Token: $token',
     if (pins.isNotEmpty) 'PIN(s): ${pins.join(' | ')}',
     '----------------------------------',
@@ -611,8 +627,33 @@ class _BrandedReceiptSheet extends StatefulWidget {
 
 class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
   final GlobalKey _receiptBoundaryKey = GlobalKey();
+  final TextEditingController _customPriceCtrl = TextEditingController();
+  final TextEditingController _shopNameCtrl = TextEditingController();
+  bool _isShopReceipt = false;
+  ReceiptPriceDisplay _priceDisplay = ReceiptPriceDisplay.hidePrice;
   bool _exportingImage = false;
   bool _exportingPdf = false;
+
+  @override
+  void dispose() {
+    _customPriceCtrl.dispose();
+    _shopNameCtrl.dispose();
+    super.dispose();
+  }
+
+  ReceiptDisplayOptions get _options {
+    final parsedCustom = int.tryParse(
+      _customPriceCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    return ReceiptDisplayOptions(
+      isShopReceipt: _isShopReceipt,
+      priceDisplay: _isShopReceipt
+          ? _priceDisplay
+          : ReceiptPriceDisplay.showOriginal,
+      customPriceNgn: parsedCustom,
+      shopName: _isShopReceipt ? _shopNameCtrl.text : null,
+    );
+  }
 
   void _showSnack(String msg) {
     final targetCtx = widget.hostContext.mounted ? widget.hostContext : context;
@@ -634,6 +675,7 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
           widget.tx,
           token: widget.token,
           pins: widget.pins,
+          options: _options,
         ),
       );
       if (!ok) {
@@ -655,6 +697,7 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
         transaction: widget.tx,
         token: widget.token,
         pins: widget.pins,
+        options: _options,
       );
       if (!ok) {
         _showSnack('Unable to generate PDF receipt. Please try again.');
@@ -672,14 +715,169 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
     final token = widget.token;
     final pins = widget.pins;
     final meta = _statusMetaFor(tx.normalizedStatus);
+    final options = _options;
+    final displayedAmount = options.displayedAmountNgn(tx);
+    final volume = extractDataVolume(tx);
+    final validity = extractDataValidity(tx);
+    final planType = extractPlanType(tx);
+    final deliveryMessage = extractDeliveryMessage(tx);
+    final shopName = options.cleanShopName;
 
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          2,
+          16,
+          24 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Receipt Mode Switcher (Personal vs Customer/Shop — NOT included in PNG export)
+            if (!tx.isCreditTx) ...[
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.warmCream,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.warmBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: 'Personal Receipt',
+                        icon: Icons.person_outline_rounded,
+                        active: !_isShopReceipt,
+                        onTap: () => setState(() => _isShopReceipt = false),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: 'Customer / Shop',
+                        icon: Icons.storefront_rounded,
+                        active: _isShopReceipt,
+                        onTap: () => setState(() => _isShopReceipt = true),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isShopReceipt) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.softCopperTint,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.warmCaramel.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Shop Receipt Mode — wallet balance is hidden automatically',
+                        style: AppTextStyles.labelSmall(
+                          context,
+                          color: AppColors.burntCopper,
+                        ).copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _PriceOptionChip(
+                            label: 'Hide Price',
+                            selected:
+                                _priceDisplay == ReceiptPriceDisplay.hidePrice,
+                            onTap: () => setState(
+                              () =>
+                                  _priceDisplay = ReceiptPriceDisplay.hidePrice,
+                            ),
+                          ),
+                          _PriceOptionChip(
+                            label: 'Custom Price',
+                            selected:
+                                _priceDisplay ==
+                                ReceiptPriceDisplay.customPrice,
+                            onTap: () => setState(
+                              () => _priceDisplay =
+                                  ReceiptPriceDisplay.customPrice,
+                            ),
+                          ),
+                          _PriceOptionChip(
+                            label: 'Original Price',
+                            selected:
+                                _priceDisplay ==
+                                ReceiptPriceDisplay.showOriginal,
+                            onTap: () => setState(
+                              () => _priceDisplay =
+                                  ReceiptPriceDisplay.showOriginal,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_priceDisplay == ReceiptPriceDisplay.customPrice) ...[
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _customPriceCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: AppColors.pureWhite,
+                            prefixText: '₦ ',
+                            hintText: 'Enter your selling price (e.g. 600)',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                color: AppColors.warmBorder,
+                              ),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _shopNameCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: true,
+                          fillColor: AppColors.pureWhite,
+                          hintText: 'Shop / Vendor Name (optional)',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(
+                              color: AppColors.warmBorder,
+                            ),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
+
             // Capturable Branded Receipt Card (exported cleanly as 3x HD PNG)
             RepaintBoundary(
               key: _receiptBoundaryKey,
@@ -713,22 +911,57 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Branded Logo Header
+                          // Branded Logo / Shop Header
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Image.asset(
-                                'assets/images/dynovas_data_logo_compact.png',
-                                height: 28,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Text(
-                                  'Dynovas Data',
-                                  style: AppTextStyles.titleMedium(
-                                    context,
-                                    color: AppColors.burntCopper,
-                                  ).copyWith(fontWeight: FontWeight.w800),
-                                ),
+                              Expanded(
+                                child: shopName != null
+                                    ? Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            shopName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style:
+                                                AppTextStyles.titleMedium(
+                                                  context,
+                                                  color: AppColors.deepEspresso,
+                                                ).copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                          Text(
+                                            'Powered by Dynovas Data',
+                                            style: AppTextStyles.labelSmall(
+                                              context,
+                                              color: AppColors.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Image.asset(
+                                          'assets/images/dynovas_data_logo_compact.png',
+                                          height: 28,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, __, ___) => Text(
+                                            'Dynovas Data',
+                                            style:
+                                                AppTextStyles.titleMedium(
+                                                  context,
+                                                  color: AppColors.burntCopper,
+                                                ).copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -748,7 +981,11 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      meta.badgeLabel,
+                                      _isShopReceipt &&
+                                              tx.normalizedStatus ==
+                                                  'successful'
+                                          ? 'Delivered'
+                                          : meta.badgeLabel,
                                       style: AppTextStyles.labelSmall(
                                         context,
                                         color: meta.color,
@@ -773,36 +1010,95 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Transaction Receipt',
+                            _isShopReceipt
+                                ? 'Customer Delivery Receipt'
+                                : 'Transaction Receipt',
                             style: AppTextStyles.labelMedium(
                               context,
                               color: AppColors.textSecondary,
                             ).copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            '${tx.isCreditTx ? '+' : '-'}${DynovasFormatters.ngn(tx.amountNgn)}',
-                            style:
-                                AppTextStyles.headlineMedium(
-                                  context,
-                                  color: AppColors.deepEspresso,
-                                ).copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                          ),
+                          if (displayedAmount != null)
+                            Text(
+                              '${_isShopReceipt ? '' : (tx.isCreditTx ? '+' : '-')}${DynovasFormatters.ngn(displayedAmount)}',
+                              style:
+                                  AppTextStyles.headlineMedium(
+                                    context,
+                                    color: AppColors.deepEspresso,
+                                  ).copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            )
+                          else
+                            Text(
+                              volume != null
+                                  ? '$volume ${tx.provider} Data'
+                                  : tx.title,
+                              textAlign: TextAlign.center,
+                              style: AppTextStyles.headlineSmall(
+                                context,
+                                color: AppColors.deepEspresso,
+                              ).copyWith(fontWeight: FontWeight.w800),
+                            ),
                           const SizedBox(height: 4),
                           Text(
-                            tx.title,
+                            displayedAmount == null && validity != null
+                                ? '${tx.title} • Valid $validity'
+                                : tx.title,
                             textAlign: TextAlign.center,
                             style: AppTextStyles.bodyMedium(
                               context,
                               color: AppColors.textSecondary,
                             ).copyWith(fontWeight: FontWeight.w600),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
+
+                          // Real Network Delivery Confirmation Proof
+                          if (deliveryMessage != null &&
+                              tx.normalizedStatus == 'successful') ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.successBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.success.withValues(
+                                    alpha: 0.3,
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'NETWORK DELIVERY CONFIRMATION',
+                                    style:
+                                        AppTextStyles.labelSmall(
+                                          context,
+                                          color: AppColors.success,
+                                        ).copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.5,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    deliveryMessage,
+                                    textAlign: TextAlign.center,
+                                    style: AppTextStyles.bodySmall(
+                                      context,
+                                      color: AppColors.deepEspresso,
+                                    ).copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
 
                           // Failure / Refund Note
                           if (tx.failureReason != null &&
@@ -864,6 +1160,18 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                             child: Column(
                               children: [
                                 _SummaryRow(label: 'Service', value: tx.title),
+                                if (volume != null)
+                                  _SummaryRow(
+                                    label: 'Data Bundle',
+                                    value: planType != null
+                                        ? '$volume ($planType)'
+                                        : volume,
+                                  ),
+                                if (validity != null)
+                                  _SummaryRow(
+                                    label: 'Validity',
+                                    value: validity,
+                                  ),
                                 _SummaryRow(
                                   label: 'Provider',
                                   value: tx.provider,
@@ -873,11 +1181,15 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                                     label: 'Recipient',
                                     value: tx.recipient,
                                   ),
-                                _SummaryRow(
-                                  label: 'Amount',
-                                  value: DynovasFormatters.ngn(tx.amountNgn),
-                                ),
-                                if (tx.balanceAfterNgn != null)
+                                if (displayedAmount != null)
+                                  _SummaryRow(
+                                    label: 'Amount',
+                                    value: DynovasFormatters.ngn(
+                                      displayedAmount,
+                                    ),
+                                  ),
+                                if (options.showBalanceAfter &&
+                                    tx.balanceAfterNgn != null)
                                   _SummaryRow(
                                     label: 'Balance After',
                                     value: DynovasFormatters.ngn(
@@ -900,7 +1212,9 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Dynovas Integrated Limited • Instant Digital Receipt • dynovasdata.com',
+                            shopName != null
+                                ? '$shopName • Powered by Dynovas Data • dynovasdata.com'
+                                : 'Dynovas Integrated Limited • Instant Digital Receipt • dynovasdata.com',
                             textAlign: TextAlign.center,
                             style: AppTextStyles.labelSmall(
                               context,
@@ -988,6 +1302,7 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                             tx,
                             token: token,
                             pins: pins,
+                            options: options,
                           ),
                         ),
                       );
@@ -1016,6 +1331,94 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTabButton extends StatelessWidget {
+  const _ModeTabButton({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+        decoration: BoxDecoration(
+          color: active ? AppColors.deepEspresso : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: active ? AppColors.pureWhite : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.labelSmall(
+                  context,
+                  color: active ? AppColors.pureWhite : AppColors.textSecondary,
+                ).copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PriceOptionChip extends StatelessWidget {
+  const _PriceOptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.burntCopper : AppColors.pureWhite,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? AppColors.burntCopper : AppColors.warmBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.labelSmall(
+            context,
+            color: selected ? AppColors.pureWhite : AppColors.deepEspresso,
+          ).copyWith(fontWeight: FontWeight.w700),
         ),
       ),
     );

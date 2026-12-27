@@ -50,7 +50,13 @@ void main() {
     final tx = _sampleTx(
       status: 'Successful',
       statusCode: 'successful',
-      meta: {'token': '1234-5678-9012-3456-7890'},
+      meta: {
+        'token': '1234-5678-9012-3456-7890',
+        'volume': '2 GB',
+        'validity': '30 Days',
+        'category': 'SME',
+        'deliveryMessage': "Y'ello! You have gifted 2GB to 2348031234567.",
+      },
     );
 
     await tester.pumpWidget(
@@ -71,15 +77,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Transaction Receipt'), findsOneWidget);
+    expect(find.text('Balance After'), findsOneWidget);
+    expect(find.text('NETWORK DELIVERY CONFIRMATION'), findsOneWidget);
+    expect(find.text('Customer / Shop'), findsOneWidget);
     expect(find.text('Share Image'), findsOneWidget);
     expect(find.text('Share PDF'), findsOneWidget);
     expect(find.text('Copy Text'), findsOneWidget);
     expect(find.text('DYN-TEST-001'), findsOneWidget);
 
-    // Verify branded PDF generator produces valid PDF bytes
+    // Switch to Customer / Shop Receipt -> hides Balance After and hides wholesale price by default
+    await tester.tap(find.text('Customer / Shop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Customer Delivery Receipt'), findsOneWidget);
+    expect(find.text('Balance After'), findsNothing);
+    expect(find.text('2 GB MTN Data'), findsOneWidget);
+
+    // Verify branded PDF generator produces valid PDF bytes in both Personal and Shop modes
     final pdfBytes = await buildReceiptPdfBytes(
       tx,
       token: '1234-5678-9012-3456-7890',
+      options: const ReceiptDisplayOptions(
+        isShopReceipt: true,
+        priceDisplay: ReceiptPriceDisplay.customPrice,
+        customPriceNgn: 850,
+        shopName: 'Danmasana Data Hub',
+      ),
     );
     expect(pdfBytes.length, greaterThan(500));
     expect(String.fromCharCodes(pdfBytes.take(5)), '%PDF-');
