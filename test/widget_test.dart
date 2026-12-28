@@ -912,6 +912,15 @@ void main() {
       // Authenticated on Home
       expect(find.text('Transaction Balance'), findsOneWidget);
 
+      // 0. Transient inactive focus loss (e.g. Android screenshot / share sheet)
+      //    MUST NOT show the lock privacy curtain or lock the screen!
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+      expect(find.text('Transaction Balance'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
       // 1. Short switch away (e.g. 2 minutes copying a phone number from WhatsApp)
       //    MUST keep the session unlocked!
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

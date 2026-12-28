@@ -81,19 +81,13 @@ class _DynovasDataAppState extends ConsumerState<DynovasDataApp>
       return;
     }
 
-    // Mask balances in the Android/iOS Recent Apps switcher whenever the app
-    // loses focus or goes into the background.
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
+    // Mask balances ONLY when fully backgrounded (paused), NOT on transient
+    // `inactive` / `hidden` transitions (such as Android screenshots, share
+    // sheets, or notification pull-downs), and start the 5-minute grace timer.
+    if (state == AppLifecycleState.paused) {
       if (!_privacyCurtainVisible && mounted) {
         setState(() => _privacyCurtainVisible = true);
       }
-    }
-
-    // Start the 5-minute grace timer when backgrounded; only lock immediately
-    // if the app is completely detached/closed.
-    if (state == AppLifecycleState.paused) {
       _backgroundedAt ??= _now();
     } else if (state == AppLifecycleState.detached) {
       _backgroundedAt = null;
