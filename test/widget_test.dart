@@ -829,7 +829,7 @@ void main() {
       // Simulate tapping an OS push notification for a Transaction Receipt
       fakePush.simulateUserTap('{"route":"/transactions","txId":"tx_001"}');
       await tester.pumpAndSettle();
-      expect(find.text('Transaction Receipt'), findsOneWidget);
+      expect(find.text('Customer Delivery Receipt'), findsOneWidget);
       expect(find.text('DYN-20261220-001'), findsOneWidget);
     },
   );
