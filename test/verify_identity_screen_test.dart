@@ -10,7 +10,7 @@ import 'package:dynovas_data/features/identity/presentation/verify_identity_scre
 
 void main() {
   testWidgets(
-    'VerifyIdentityScreen requires NDPA consent and renders verified output + PDF slips',
+    'VerifyIdentityScreen opens focused form sheet on tap, checks NDPA consent, and renders verified output + PDF slips',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.binding.setSurfaceSize(const Size(430, 932));
@@ -33,12 +33,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Displays seeded identity services
+      // Main screen shows clean service list (no form fields cluttering the directory)
       expect(
         find.text('NIN Verification + Premium Plastic Slip'),
         findsOneWidget,
       );
       expect(find.text('BVN Basic Verification + PDF Report'), findsOneWidget);
+      expect(find.byKey(const Key('identity_identifier_field')), findsNothing);
 
       // Tap Sample button on Premium NIN card -> opens interactive Sample Preview sheet
       await tester.tap(
@@ -53,18 +54,20 @@ void main() {
       await tester.tap(find.text('Got it — Close Preview'));
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable).first;
-
-      // Scroll to identifier field and enter valid 11-digit NIN
-      final idField = find.byKey(const Key('identity_identifier_field'));
-      await tester.scrollUntilVisible(idField, 300, scrollable: scrollable);
+      // Tap Premium NIN service card -> opens focused form bottom sheet
+      await tester.tap(
+        find.byKey(const Key('identity_service_identity_nin_premium')),
+      );
       await tester.pumpAndSettle();
+
+      final idField = find.byKey(const Key('identity_identifier_field'));
+      expect(idField, findsOneWidget);
       await tester.enterText(idField, '12345678901');
       await tester.pump();
 
-      // Scroll to submit button and tap without consent -> shows NDPA consent error
+      // Tap Verify without consent -> shows inline NDPA consent error
       final submitBtn = find.byKey(const Key('identity_verify_submit_btn'));
-      await tester.scrollUntilVisible(submitBtn, 300, scrollable: scrollable);
+      await tester.ensureVisible(submitBtn);
       await tester.pumpAndSettle();
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
@@ -73,12 +76,12 @@ void main() {
 
       // Check NDPA consent box and submit
       final consentBox = find.byKey(const Key('identity_consent_checkbox'));
-      await tester.scrollUntilVisible(consentBox, -200, scrollable: scrollable);
+      await tester.ensureVisible(consentBox);
       await tester.pumpAndSettle();
       await tester.tap(consentBox);
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(submitBtn, 200, scrollable: scrollable);
+      await tester.ensureVisible(submitBtn);
       await tester.pumpAndSettle();
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
@@ -91,12 +94,11 @@ void main() {
       }
       await tester.pumpAndSettle();
 
-      // Scroll back to top where verified result card + 3 NIN PDF slip buttons appear
-      final resultCard = find.byKey(const Key('identity_verified_result_card'));
-      await tester.scrollUntilVisible(resultCard, -400, scrollable: scrollable);
-      await tester.pumpAndSettle();
-
-      expect(resultCard, findsOneWidget);
+      // Verified result card + all 3 NIN PDF slip buttons appear right at top of screen
+      expect(
+        find.byKey(const Key('identity_verified_result_card')),
+        findsOneWidget,
+      );
       expect(find.text('VERIFIED SUCCESSFULLY'), findsOneWidget);
       expect(
         find.byKey(const Key('download_slip_premium_slip')),

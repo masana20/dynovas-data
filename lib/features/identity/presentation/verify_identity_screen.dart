@@ -109,12 +109,12 @@ const List<IdentityServiceItem> _fallbackIdentityServices = [
     defaultSlipType: 'premium_slip',
     isNin: true,
     availableSlips: [
-      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
+      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
       IdentitySlipOption(
         code: 'standard_slip',
         label: 'Standard NIN Slip (PDF)',
       ),
-      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
+      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
     ],
   ),
   IdentityServiceItem(
@@ -130,12 +130,11 @@ const List<IdentityServiceItem> _fallbackIdentityServices = [
     defaultSlipType: 'standard_slip',
     isNin: true,
     availableSlips: [
-      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
       IdentitySlipOption(
         code: 'standard_slip',
         label: 'Standard NIN Slip (PDF)',
       ),
-      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
+      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
     ],
   ),
   IdentityServiceItem(
@@ -153,11 +152,6 @@ const List<IdentityServiceItem> _fallbackIdentityServices = [
     isNin: true,
     availableSlips: [
       IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
-      IdentitySlipOption(
-        code: 'standard_slip',
-        label: 'Standard NIN Slip (PDF)',
-      ),
-      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
     ],
   ),
   IdentityServiceItem(
@@ -173,12 +167,12 @@ const List<IdentityServiceItem> _fallbackIdentityServices = [
     defaultSlipType: 'standard_slip',
     isNin: true,
     availableSlips: [
-      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
+      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
       IdentitySlipOption(
         code: 'standard_slip',
         label: 'Standard NIN Slip (PDF)',
       ),
-      IdentitySlipOption(code: 'premium_slip', label: 'Premium NIN Slip (PDF)'),
+      IdentitySlipOption(code: 'regular_slip', label: 'Regular NIN Slip (PDF)'),
     ],
   ),
   IdentityServiceItem(
@@ -303,8 +297,10 @@ class _VerificationResultView {
   final List<IdentitySlipOption> availableSlips;
 }
 
-/// Instant NIN, BVN, CAC, TIN, Driver's Licence & Voter's Card verification screen
-/// with mandatory NDPA consent attestation and downloadable official PDF slips.
+/// Clean directory screen for Verify Identity.
+/// Tapping any service card opens a focused bottom sheet with ONLY that
+/// service's required inputs, optional cross-match fields, sample preview,
+/// NDPA consent, and Verify CTA.
 class VerifyIdentityScreen extends ConsumerStatefulWidget {
   const VerifyIdentityScreen({super.key});
 
@@ -314,21 +310,13 @@ class VerifyIdentityScreen extends ConsumerStatefulWidget {
 }
 
 class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _identifierController = TextEditingController();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
-  final _dobController = TextEditingController();
+  final _scrollController = ScrollController();
 
   List<IdentityServiceItem> _services = _fallbackIdentityServices;
   String _disclaimer =
       'Dynovas Data is an independent commercial identity verification service and is not affiliated with NIMC, NIBSS, CAC, FRSC, or INEC.';
   bool _loadingServices = true;
   String _groupFilter = 'ALL'; // ALL | NIN | BVN | OTHER
-  String _selectedPlanId = _fallbackIdentityServices.first.planId;
-  String _reason = 'kycVerification';
-  bool _consentChecked = false;
-  bool _submitting = false;
   String? _downloadingKey;
   _VerificationResultView? _outcome;
 
@@ -340,10 +328,7 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
 
   @override
   void dispose() {
-    _identifierController.dispose();
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    _dobController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -370,7 +355,6 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
           if (mounted && parsed.isNotEmpty) {
             setState(() {
               _services = parsed;
-              _selectedPlanId = parsed.first.planId;
               final d = data['disclaimer']?.toString().trim();
               if (d != null && d.isNotEmpty) _disclaimer = d;
             });
@@ -393,102 +377,28 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
     }).toList();
   }
 
-  IdentityServiceItem get _activeService {
-    for (final s in _services) {
-      if (s.planId == _selectedPlanId) return s;
-    }
-    return _filteredServices.isNotEmpty
-        ? _filteredServices.first
-        : _services.first;
-  }
-
-  Future<void> _submitVerification() async {
-    FocusScope.of(context).unfocus();
-    if (_submitting || !_formKey.currentState!.validate()) return;
-
-    if (!_consentChecked) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Please confirm subject consent (NDPA requirement) before continuing.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    final service = _activeService;
-    final identifier = _identifierController.text.trim();
-
-    final authCred = await showTransactionAuthSheet(
+  Future<void> _openServiceFormSheet(IdentityServiceItem service) async {
+    final result = await showModalBottomSheet<_VerificationResultView>(
       context: context,
-      ref: ref,
-      title: service.name,
-      recipient: identifier,
-      amountNgn: service.priceNgn,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) =>
+          _IdentityServiceFormSheet(service: service, disclaimer: _disclaimer),
     );
-    if (authCred == null || !mounted) return;
 
-    setState(() => _submitting = true);
-    try {
-      final resultData = await runWithProcessingDialog(
-        context,
-        title: 'Verifying Identity...',
-        subtitle: 'Running ${service.name}. Please wait...',
-        task: () => ref
-            .read(demoWalletProvider.notifier)
-            .verifyIdentity(
-              planId: service.planId,
-              serviceName: service.name,
-              providerCode: service.providerCode,
-              priceNgn: service.priceNgn,
-              identifier: identifier,
-              firstname: _firstNameController.text.trim(),
-              lastname: _lastNameController.text.trim(),
-              dob: _dobController.text.trim(),
-              reason: _reason,
-              authCred: authCred,
-            ),
-      );
-
-      if (!mounted) return;
-      final tx = resultData['transaction'] as DemoTransaction;
-      if (tx.normalizedStatus != 'successful') {
-        await showTransactionErrorDialog(
-          context,
-          message:
-              tx.failureReason ??
-              'Verification failed. Your Dynovas wallet has been refunded automatically.',
+    if (result != null && mounted) {
+      setState(() => _outcome = result);
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOut,
         );
-        return;
       }
-
-      final verifMap = resultData['verification'] is Map
-          ? Map<String, dynamic>.from(resultData['verification'] as Map)
-          : <String, dynamic>{};
-      final rawSlips = resultData['availableSlips'];
-      final slips = rawSlips is List
-          ? rawSlips
-                .whereType<Map>()
-                .map(
-                  (m) =>
-                      IdentitySlipOption.fromJson(Map<String, dynamic>.from(m)),
-                )
-                .toList()
-          : service.availableSlips;
-
-      setState(() {
-        _outcome = _VerificationResultView(
-          transaction: tx,
-          verification: verifMap,
-          availableSlips: slips,
-        );
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      await showTransactionErrorDialog(context, message: e.message);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -571,6 +481,25 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
         .where((s) => s.isNotEmpty)
         .map((w) => w[0].toUpperCase() + w.substring(1))
         .join(' ');
+  }
+
+  IconData _iconForProvider(String code) {
+    switch (code.toUpperCase()) {
+      case 'NIN':
+        return Icons.badge_outlined;
+      case 'BVN':
+        return Icons.account_balance_outlined;
+      case 'CAC':
+        return Icons.business_center_outlined;
+      case 'TIN':
+        return Icons.receipt_long_outlined;
+      case 'DL':
+        return Icons.directions_car_outlined;
+      case 'VIN':
+        return Icons.how_to_vote_outlined;
+      default:
+        return Icons.verified_user_outlined;
+    }
   }
 
   Widget _buildOutcomeCard(BuildContext context, _VerificationResultView out) {
@@ -664,7 +593,7 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
               ),
               TextButton(
                 onPressed: () => setState(() => _outcome = null),
-                child: const Text('New'),
+                child: const Text('Dismiss'),
               ),
             ],
           ),
@@ -776,7 +705,6 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
-    final active = _activeService;
     final pastIdentityTxs = wallet.transactions
         .where((tx) => tx.category == TransactionCategory.identity)
         .take(6)
@@ -785,100 +713,115 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Verify Identity')),
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: context.pagePadding,
-            children: [
-              if (_outcome != null) _buildOutcomeCard(context, _outcome!),
+        child: ListView(
+          controller: _scrollController,
+          padding: context.pagePadding,
+          children: [
+            if (_outcome != null) _buildOutcomeCard(context, _outcome!),
 
-              // 1. Category Filter Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final entry in const [
-                      ('ALL', 'All Services'),
-                      ('NIN', 'NIN Slips'),
-                      ('BVN', 'BVN Verify'),
-                      ('OTHER', 'CAC / TIN / IDs'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(entry.$2),
-                          selected: _groupFilter == entry.$1,
-                          onSelected: (_) {
-                            setState(() {
-                              _groupFilter = entry.$1;
-                              final list = _filteredServices;
-                              if (list.isNotEmpty &&
-                                  !list.any(
-                                    (s) => s.planId == _selectedPlanId,
-                                  )) {
-                                _selectedPlanId = list.first.planId;
-                                _identifierController.clear();
-                              }
-                            });
-                          },
-                          selectedColor: AppColors.deepEspresso,
-                          labelStyle: TextStyle(
-                            color: _groupFilter == entry.$1
-                                ? AppColors.pureWhite
-                                : AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                          ),
+            // Compact subtitle + wallet pill
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Select a verification service to enter details & download official PDF slips.',
+                    style: AppTextStyles.bodySmall(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.softCopperTint,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    DynovasFormatters.ngn(wallet.balanceNgn),
+                    style: AppTextStyles.labelMedium(
+                      context,
+                      color: AppColors.ctaCopper,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: context.rs(12)),
+
+            // Filter Chips
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final entry in const [
+                    ('ALL', 'All Services'),
+                    ('NIN', 'NIN Slips'),
+                    ('BVN', 'BVN Verify'),
+                    ('OTHER', 'CAC / TIN / IDs'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.$2),
+                        selected: _groupFilter == entry.$1,
+                        onSelected: (_) =>
+                            setState(() => _groupFilter = entry.$1),
+                        selectedColor: AppColors.deepEspresso,
+                        labelStyle: TextStyle(
+                          color: _groupFilter == entry.$1
+                              ? AppColors.pureWhite
+                              : AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-              SizedBox(height: context.rs(14)),
+            ),
+            SizedBox(height: context.rs(12)),
 
-              // 2. Service Selection Cards
-              Text(
-                '1. Select Verification Service',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              SizedBox(height: context.rs(10)),
-              if (_loadingServices)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else
-                Column(
-                  children: _filteredServices.map((svc) {
-                    final selected = svc.planId == active.planId;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+            // Clean Service Directory Cards (Tap -> Focused Form Bottom Sheet)
+            if (_loadingServices)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else
+              Column(
+                children: _filteredServices.map((svc) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: AppColors.pureWhite,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: AppColors.hairlineBorder),
+                      ),
+                      clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         key: Key('identity_service_${svc.planId}'),
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          setState(() {
-                            _selectedPlanId = svc.planId;
-                            _identifierController.clear();
-                          });
-                        },
-                        child: Container(
-                          width: double.infinity,
+                        onTap: () => _openServiceFormSheet(svc),
+                        child: Padding(
                           padding: const EdgeInsets.all(13),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? AppColors.softCopperTint
-                                : AppColors.pureWhite,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: selected
-                                  ? AppColors.ctaCopper
-                                  : AppColors.hairlineBorder,
-                              width: selected ? 1.6 : 1,
-                            ),
-                          ),
                           child: Row(
                             children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: AppColors.softCopperTint,
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Icon(
+                                  _iconForProvider(svc.providerCode),
+                                  color: AppColors.ctaCopper,
+                                  size: 21,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -907,7 +850,7 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                                             child: Text(
                                               svc.badge!,
                                               style: const TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 9.5,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
                                               ),
@@ -916,13 +859,20 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                                         ],
                                       ],
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     Text(
                                       svc.name,
                                       style: AppTextStyles.labelLarge(
                                         context,
                                         color: AppColors.textPrimary,
                                       ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      svc.helperText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodySmall(context),
                                     ),
                                   ],
                                 ),
@@ -931,14 +881,25 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(
-                                    DynovasFormatters.ngn(svc.priceNgn),
-                                    style: AppTextStyles.titleSmall(
-                                      context,
-                                      color: AppColors.ctaCopper,
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        DynovasFormatters.ngn(svc.priceNgn),
+                                        style: AppTextStyles.titleSmall(
+                                          context,
+                                          color: AppColors.ctaCopper,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 5),
                                   InkWell(
                                     key: Key('sample_btn_${svc.planId}'),
                                     borderRadius: BorderRadius.circular(6),
@@ -985,90 +946,428 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                           ),
                         ),
                       ),
+                    ),
+                  );
+                }).toList(),
+              ),
+
+            // Recent Identity Verifications (Re-download PDF anytime)
+            if (pastIdentityTxs.isNotEmpty) ...[
+              SizedBox(height: context.rs(16)),
+              Text(
+                'Recent Identity Verifications',
+                style: AppTextStyles.titleSmall(context),
+              ),
+              SizedBox(height: context.rs(8)),
+              Material(
+                color: AppColors.pureWhite,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AppColors.hairlineBorder),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: pastIdentityTxs.map((tx) {
+                    final hasPdf =
+                        tx.normalizedStatus == 'successful' &&
+                        tx.meta['fuwaResultId'] != null;
+                    final defaultSlip = (tx.meta['defaultSlipType'] ?? 'report')
+                        .toString();
+                    return ListTile(
+                      dense: true,
+                      leading: const CircleAvatar(
+                        backgroundColor: AppColors.softCopperTint,
+                        child: Icon(
+                          Icons.verified_user_outlined,
+                          color: AppColors.ctaCopper,
+                          size: 18,
+                        ),
+                      ),
+                      title: Text(
+                        tx.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelLarge(context),
+                      ),
+                      subtitle: Text(
+                        '${tx.recipient} • ${tx.status}',
+                        style: AppTextStyles.bodySmall(context),
+                      ),
+                      trailing: hasPdf
+                          ? TextButton.icon(
+                              onPressed: _downloadingKey != null
+                                  ? null
+                                  : () => _downloadAndSharePdf(
+                                      txId: tx.id,
+                                      slipType: defaultSlip,
+                                      label: tx.title,
+                                    ),
+                              icon: const Icon(
+                                Icons.download_rounded,
+                                size: 16,
+                              ),
+                              label: const Text('PDF'),
+                            )
+                          : null,
                     );
                   }).toList(),
                 ),
-
-              SizedBox(height: context.rs(12)),
-
-              // 3. Required Identifier + Optional Cross-Check Fields
-              Text(
-                '2. Enter Verification Details',
-                style: AppTextStyles.titleSmall(context),
               ),
-              SizedBox(height: context.rs(10)),
+            ],
+
+            SizedBox(height: context.rs(16)),
+            Text(
+              '$_disclaimer Failed or not-found lookups are automatically refunded to your Dynovas wallet.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodySmall(
+                context,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            SizedBox(height: context.rs(24)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IdentityServiceFormSheet extends ConsumerStatefulWidget {
+  const _IdentityServiceFormSheet({
+    required this.service,
+    required this.disclaimer,
+  });
+
+  final IdentityServiceItem service;
+  final String disclaimer;
+
+  @override
+  ConsumerState<_IdentityServiceFormSheet> createState() =>
+      _IdentityServiceFormSheetState();
+}
+
+class _IdentityServiceFormSheetState
+    extends ConsumerState<_IdentityServiceFormSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _identifierController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _dobController = TextEditingController();
+
+  String _reason = 'kycVerification';
+  bool _consentChecked = false;
+  bool _showOptionalFields = false;
+  bool _submitting = false;
+  String? _consentError;
+
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _dobController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (_submitting || !_formKey.currentState!.validate()) return;
+
+    if (!_consentChecked) {
+      setState(
+        () => _consentError =
+            'Please confirm subject consent (NDPA requirement) before continuing.',
+      );
+      return;
+    }
+    setState(() => _consentError = null);
+
+    final svc = widget.service;
+    final identifier = _identifierController.text.trim();
+
+    final authCred = await showTransactionAuthSheet(
+      context: context,
+      ref: ref,
+      title: svc.name,
+      recipient: identifier,
+      amountNgn: svc.priceNgn,
+    );
+    if (authCred == null || !mounted) return;
+
+    setState(() => _submitting = true);
+    try {
+      final resultData = await runWithProcessingDialog(
+        context,
+        title: 'Verifying Identity...',
+        subtitle: 'Running ${svc.name}. Please wait...',
+        task: () => ref
+            .read(demoWalletProvider.notifier)
+            .verifyIdentity(
+              planId: svc.planId,
+              serviceName: svc.name,
+              providerCode: svc.providerCode,
+              priceNgn: svc.priceNgn,
+              identifier: identifier,
+              firstname: _firstNameController.text.trim(),
+              lastname: _lastNameController.text.trim(),
+              dob: _dobController.text.trim(),
+              reason: _reason,
+              authCred: authCred,
+            ),
+      );
+
+      if (!mounted) return;
+      final tx = resultData['transaction'] as DemoTransaction;
+      if (tx.normalizedStatus != 'successful') {
+        await showTransactionErrorDialog(
+          context,
+          message:
+              tx.failureReason ??
+              'Verification failed. Your Dynovas wallet has been refunded automatically.',
+        );
+        return;
+      }
+
+      final verifMap = resultData['verification'] is Map
+          ? Map<String, dynamic>.from(resultData['verification'] as Map)
+          : <String, dynamic>{};
+      final rawSlips = resultData['availableSlips'];
+      final slips = rawSlips is List
+          ? rawSlips
+                .whereType<Map>()
+                .map(
+                  (m) =>
+                      IdentitySlipOption.fromJson(Map<String, dynamic>.from(m)),
+                )
+                .toList()
+          : svc.availableSlips;
+
+      Navigator.of(context).pop(
+        _VerificationResultView(
+          transaction: tx,
+          verification: verifMap,
+          availableSlips: slips,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      await showTransactionErrorDialog(context, message: e.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final svc = widget.service;
+    final wallet = ref.watch(demoWalletProvider);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomInset + 18),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.hairlineBorder,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Header with selected service name, price, and close button
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          svc.category.toUpperCase(),
+                          style: AppTextStyles.badge(
+                            context,
+                            color: AppColors.ctaCopper,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          svc.name,
+                          style: AppTextStyles.titleMedium(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        DynovasFormatters.ngn(svc.priceNgn),
+                        style: AppTextStyles.titleMedium(
+                          context,
+                          color: AppColors.ctaCopper,
+                        ),
+                      ),
+                      Text(
+                        'Bal: ${DynovasFormatters.ngn(wallet.balanceNgn)}',
+                        style: AppTextStyles.bodySmall(context),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Sample Output Preview Bar right at top of sheet
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.warmCream,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.hairlineBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 18,
+                      color: AppColors.ctaCopper,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'PDF Output: ${svc.defaultSlipType.replaceAll('_', ' ').toUpperCase()}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelMedium(
+                          context,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const Key('identity_view_sample_btn'),
+                      onPressed: () => showIdentitySlipSampleSheet(
+                        context,
+                        initialSlipType: svc.defaultSlipType,
+                      ),
+                      icon: const Icon(Icons.visibility_outlined, size: 15),
+                      label: const Text('Sample'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Required Identifier Field
               TextFormField(
                 key: const Key('identity_identifier_field'),
                 controller: _identifierController,
+                autofocus: true,
                 keyboardType:
-                    active.providerCode == 'NIN' || active.providerCode == 'BVN'
+                    svc.providerCode == 'NIN' || svc.providerCode == 'BVN'
                     ? TextInputType.number
                     : TextInputType.text,
                 inputFormatters:
-                    active.providerCode == 'NIN' || active.providerCode == 'BVN'
+                    svc.providerCode == 'NIN' || svc.providerCode == 'BVN'
                     ? [FilteringTextInputFormatter.digitsOnly]
                     : null,
                 decoration: InputDecoration(
-                  labelText: active.inputLabel,
-                  hintText: active.inputPlaceholder,
-                  helperText: active.helperText,
+                  labelText: '${svc.inputLabel} *',
+                  hintText: svc.inputPlaceholder,
+                  helperText: svc.helperText,
                   helperMaxLines: 2,
                   prefixIcon: const Icon(Icons.badge_outlined),
                 ),
                 validator: (val) {
                   final v = (val ?? '').trim();
-                  if (v.isEmpty) return 'Please enter ${active.inputLabel}';
-                  if ((active.code == 'nin_regular' ||
-                          active.code == 'nin_standard' ||
-                          active.code == 'nin_premium' ||
-                          active.providerCode == 'BVN') &&
+                  if (v.isEmpty) return 'Please enter ${svc.inputLabel}';
+                  if ((svc.code == 'nin_regular' ||
+                          svc.code == 'nin_standard' ||
+                          svc.code == 'nin_premium' ||
+                          svc.providerCode == 'BVN') &&
                       v.length != 11) {
                     return 'Must be exactly 11 digits';
                   }
-                  if (active.code == 'nin_phone' && v.length < 10) {
+                  if (svc.code == 'nin_phone' && v.length < 10) {
                     return 'Enter a valid Nigerian phone number';
                   }
                   return null;
                 },
               ),
 
-              if (active.isNinOrBvn) ...[
-                SizedBox(height: context.rs(12)),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _firstNameController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'First Name (Optional)',
-                        ),
-                      ),
+              // Optional Name / DOB cross-check toggle for NIN / BVN
+              if (svc.isNinOrBvn) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(
+                      () => _showOptionalFields = !_showOptionalFields,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _lastNameController,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Last Name (Optional)',
-                        ),
-                      ),
+                    icon: Icon(
+                      _showOptionalFields
+                          ? Icons.expand_less_rounded
+                          : Icons.add_circle_outline_rounded,
+                      size: 18,
                     ),
-                  ],
-                ),
-                SizedBox(height: context.rs(10)),
-                TextFormField(
-                  controller: _dobController,
-                  decoration: const InputDecoration(
-                    labelText: 'Date of Birth (Optional, YYYY-MM-DD)',
-                    hintText: '1995-05-12',
-                    prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    label: Text(
+                      _showOptionalFields
+                          ? 'Hide Optional Match Fields'
+                          : 'Add Optional Name / DOB Match',
+                    ),
                   ),
                 ),
+                if (_showOptionalFields) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _firstNameController,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'First Name',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _lastNameController,
+                          textCapitalization: TextCapitalization.words,
+                          decoration: const InputDecoration(
+                            labelText: 'Last Name',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _dobController,
+                    decoration: const InputDecoration(
+                      labelText: 'Date of Birth (YYYY-MM-DD)',
+                      hintText: '1995-05-12',
+                      prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    ),
+                  ),
+                ],
               ],
 
-              SizedBox(height: context.rs(12)),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _reason,
                 isExpanded: true,
@@ -1089,9 +1388,7 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                 },
               ),
 
-              SizedBox(height: context.rs(14)),
-
-              // 4. Mandatory NDPA Subject Consent Checkbox
+              const SizedBox(height: 12),
               Material(
                 color: AppColors.softCopperTint,
                 shape: RoundedRectangleBorder(
@@ -1102,8 +1399,10 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                 child: CheckboxListTile(
                   key: const Key('identity_consent_checkbox'),
                   value: _consentChecked,
-                  onChanged: (v) =>
-                      setState(() => _consentChecked = v ?? false),
+                  onChanged: (v) => setState(() {
+                    _consentChecked = v ?? false;
+                    if (_consentChecked) _consentError = null;
+                  }),
                   controlAffinity: ListTileControlAffinity.leading,
                   activeColor: AppColors.ctaCopper,
                   title: Text(
@@ -1115,158 +1414,39 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                   ),
                 ),
               ),
-
-              SizedBox(height: context.rs(12)),
-
-              // Output PDF Sample Preview Bar
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.warmCream,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.hairlineBorder),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.picture_as_pdf_outlined,
-                      size: 18,
-                      color: AppColors.ctaCopper,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Output: ${active.defaultSlipType.replaceAll('_', ' ').toUpperCase()} PDF',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.labelMedium(
-                          context,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      key: const Key('identity_view_sample_btn'),
-                      onPressed: () => showIdentitySlipSampleSheet(
-                        context,
-                        initialSlipType: active.defaultSlipType,
-                      ),
-                      icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('View Sample'),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: context.rs(14)),
-
-              // 5. Wallet Summary + Verify CTA
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Wallet Balance',
-                    style: AppTextStyles.bodySmall(context),
+              if (_consentError != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _consentError!,
+                  style: AppTextStyles.bodySmall(
+                    context,
+                    color: AppColors.error,
                   ),
-                  Text(
-                    DynovasFormatters.ngn(wallet.balanceNgn),
-                    style: AppTextStyles.labelLarge(
-                      context,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: context.rs(10)),
+                ),
+              ],
+
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton.icon(
                   key: const Key('identity_verify_submit_btn'),
-                  onPressed: _submitting ? null : _submitVerification,
+                  onPressed: _submitting ? null : _submit,
                   icon: const Icon(Icons.verified_user_rounded, size: 20),
                   label: Text(
-                    'Verify Now (${DynovasFormatters.ngn(active.priceNgn)})',
+                    'Verify Now (${DynovasFormatters.ngn(svc.priceNgn)})',
                   ),
                 ),
               ),
-              SizedBox(height: context.rs(10)),
+              const SizedBox(height: 8),
               Text(
-                '$_disclaimer Failed or not-found lookups are automatically refunded to your Dynovas wallet.',
+                'Failed or not-found lookups are automatically refunded to your Dynovas wallet.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodySmall(
                   context,
                   color: AppColors.textSecondary,
                 ),
               ),
-
-              // 6. Recent Identity Verifications (Re-download PDF anytime)
-              if (pastIdentityTxs.isNotEmpty) ...[
-                SizedBox(height: context.rs(22)),
-                Text(
-                  'Recent Identity Verifications',
-                  style: AppTextStyles.titleSmall(context),
-                ),
-                SizedBox(height: context.rs(8)),
-                Material(
-                  color: AppColors.pureWhite,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.hairlineBorder),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    children: pastIdentityTxs.map((tx) {
-                      final hasPdf =
-                          tx.normalizedStatus == 'successful' &&
-                          tx.meta['fuwaResultId'] != null;
-                      final defaultSlip =
-                          (tx.meta['defaultSlipType'] ?? 'report').toString();
-                      return ListTile(
-                        dense: true,
-                        leading: const CircleAvatar(
-                          backgroundColor: AppColors.softCopperTint,
-                          child: Icon(
-                            Icons.verified_user_outlined,
-                            color: AppColors.ctaCopper,
-                            size: 18,
-                          ),
-                        ),
-                        title: Text(
-                          tx.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.labelLarge(context),
-                        ),
-                        subtitle: Text(
-                          '${tx.recipient} • ${tx.status}',
-                          style: AppTextStyles.bodySmall(context),
-                        ),
-                        trailing: hasPdf
-                            ? TextButton.icon(
-                                onPressed: _downloadingKey != null
-                                    ? null
-                                    : () => _downloadAndSharePdf(
-                                        txId: tx.id,
-                                        slipType: defaultSlip,
-                                        label: tx.title,
-                                      ),
-                                icon: const Icon(
-                                  Icons.download_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('PDF'),
-                              )
-                            : null,
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ],
-              SizedBox(height: context.rs(24)),
             ],
           ),
         ),
