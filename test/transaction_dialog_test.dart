@@ -72,12 +72,13 @@ void main() {
     expect(find.text('1234-5678-9012-3456-7890'), findsOneWidget);
     expect(find.text('Receipt'), findsOneWidget);
 
-    // Tap Receipt -> closes dialog and opens full branded receipt sheet
+    // Tap Receipt -> opens full branded receipt sheet in Customer / Shop mode by default
     await tester.tap(find.text('Receipt'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Transaction Receipt'), findsOneWidget);
-    expect(find.text('Balance After'), findsOneWidget);
+    expect(find.text('Customer Delivery Receipt'), findsOneWidget);
+    expect(find.text('Balance After'), findsNothing);
+    expect(find.text('2 GB MTN Data'), findsOneWidget);
     expect(find.text('NETWORK DELIVERY CONFIRMATION'), findsOneWidget);
     expect(find.text('Customer / Shop'), findsOneWidget);
     expect(find.text('Share Image'), findsOneWidget);
@@ -85,12 +86,11 @@ void main() {
     expect(find.text('Copy Text'), findsNothing);
     expect(find.text('DYN-TEST-001'), findsOneWidget);
 
-    // Switch to Customer / Shop Receipt -> hides Balance After and hides wholesale price by default
-    await tester.tap(find.text('Customer / Shop'));
+    // Switch to Personal Receipt -> shows Transaction Receipt & Balance After
+    await tester.tap(find.text('Personal Receipt'));
     await tester.pumpAndSettle();
-    expect(find.text('Customer Delivery Receipt'), findsOneWidget);
-    expect(find.text('Balance After'), findsNothing);
-    expect(find.text('2 GB MTN Data'), findsOneWidget);
+    expect(find.text('Transaction Receipt'), findsOneWidget);
+    expect(find.text('Balance After'), findsOneWidget);
 
     // Verify branded PDF generator produces valid PDF bytes in both Personal and Shop modes
     final pdfBytes = await buildReceiptPdfBytes(

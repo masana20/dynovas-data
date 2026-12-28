@@ -588,7 +588,7 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
   final GlobalKey _receiptBoundaryKey = GlobalKey();
   final TextEditingController _customPriceCtrl = TextEditingController();
   final TextEditingController _shopNameCtrl = TextEditingController();
-  bool _isShopReceipt = false;
+  bool _isShopReceipt = true;
   ReceiptPriceDisplay _priceDisplay = ReceiptPriceDisplay.hidePrice;
   bool _exportingImage = false;
   bool _exportingPdf = false;
@@ -601,16 +601,17 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
   }
 
   ReceiptDisplayOptions get _options {
+    final effectiveShop = !widget.tx.isCreditTx && _isShopReceipt;
     final parsedCustom = int.tryParse(
       _customPriceCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
     );
     return ReceiptDisplayOptions(
-      isShopReceipt: _isShopReceipt,
-      priceDisplay: _isShopReceipt
+      isShopReceipt: effectiveShop,
+      priceDisplay: effectiveShop
           ? _priceDisplay
           : ReceiptPriceDisplay.showOriginal,
       customPriceNgn: parsedCustom,
-      shopName: _isShopReceipt ? _shopNameCtrl.text : null,
+      shopName: effectiveShop ? _shopNameCtrl.text : null,
     );
   }
 
@@ -701,19 +702,19 @@ class _BrandedReceiptSheetState extends State<_BrandedReceiptSheet> {
                   children: [
                     Expanded(
                       child: _ModeTabButton(
-                        label: 'Personal Receipt',
-                        icon: Icons.person_outline_rounded,
-                        active: !_isShopReceipt,
-                        onTap: () => setState(() => _isShopReceipt = false),
+                        label: 'Customer / Shop',
+                        icon: Icons.storefront_rounded,
+                        active: _isShopReceipt,
+                        onTap: () => setState(() => _isShopReceipt = true),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: _ModeTabButton(
-                        label: 'Customer / Shop',
-                        icon: Icons.storefront_rounded,
-                        active: _isShopReceipt,
-                        onTap: () => setState(() => _isShopReceipt = true),
+                        label: 'Personal Receipt',
+                        icon: Icons.person_outline_rounded,
+                        active: !_isShopReceipt,
+                        onTap: () => setState(() => _isShopReceipt = false),
                       ),
                     ),
                   ],
