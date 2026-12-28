@@ -15,6 +15,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
+import 'identity_slip_sample_sheet.dart';
 
 class IdentitySlipOption {
   const IdentitySlipOption({required this.code, required this.label});
@@ -927,12 +928,58 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              Text(
-                                DynovasFormatters.ngn(svc.priceNgn),
-                                style: AppTextStyles.titleSmall(
-                                  context,
-                                  color: AppColors.ctaCopper,
-                                ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    DynovasFormatters.ngn(svc.priceNgn),
+                                    style: AppTextStyles.titleSmall(
+                                      context,
+                                      color: AppColors.ctaCopper,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  InkWell(
+                                    key: Key('sample_btn_${svc.planId}'),
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () => showIdentitySlipSampleSheet(
+                                      context,
+                                      initialSlipType: svc.defaultSlipType,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.warmCream,
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: AppColors.hairlineBorder,
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.visibility_outlined,
+                                            size: 12,
+                                            color: AppColors.ctaCopper,
+                                          ),
+                                          SizedBox(width: 3),
+                                          Text(
+                                            'Sample',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.ctaCopper,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -1069,7 +1116,52 @@ class _VerifyIdentityScreenState extends ConsumerState<VerifyIdentityScreen> {
                 ),
               ),
 
-              SizedBox(height: context.rs(16)),
+              SizedBox(height: context.rs(12)),
+
+              // Output PDF Sample Preview Bar
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.warmCream,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.hairlineBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 18,
+                      color: AppColors.ctaCopper,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Output: ${active.defaultSlipType.replaceAll('_', ' ').toUpperCase()} PDF',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelMedium(
+                          context,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      key: const Key('identity_view_sample_btn'),
+                      onPressed: () => showIdentitySlipSampleSheet(
+                        context,
+                        initialSlipType: active.defaultSlipType,
+                      ),
+                      icon: const Icon(Icons.visibility_outlined, size: 16),
+                      label: const Text('View Sample'),
+                    ),
+                  ],
+                ),
+              ),
+
+              SizedBox(height: context.rs(14)),
 
               // 5. Wallet Summary + Verify CTA
               Row(

@@ -40,6 +40,19 @@ void main() {
       );
       expect(find.text('BVN Basic Verification + PDF Report'), findsOneWidget);
 
+      // Tap Sample button on Premium NIN card -> opens interactive Sample Preview sheet
+      await tester.tap(
+        find.byKey(const Key('sample_btn_identity_nin_premium')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sample Output Preview'), findsOneWidget);
+      expect(
+        find.byKey(const Key('sample_preview_canvas_premium_slip')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Got it — Close Preview'));
+      await tester.pumpAndSettle();
+
       final scrollable = find.byType(Scrollable).first;
 
       // Scroll to identifier field and enter valid 11-digit NIN
