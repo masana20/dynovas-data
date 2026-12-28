@@ -8,9 +8,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/network_badge.dart';
+import '../../../shared/widgets/recipient_phone_field.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
+import '../providers/saved_recipients_provider.dart';
 
 class BuyAirtimeScreen extends ConsumerStatefulWidget {
   const BuyAirtimeScreen({super.key});
@@ -26,6 +28,7 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
   final _amountController = TextEditingController(text: '500');
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
   int _selectedPreset = 500;
+  String? _pickedContactName;
   bool _submitting = false;
 
   @override
@@ -90,6 +93,15 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
       );
 
       if (!mounted) return;
+      await ref
+          .read(savedRecipientsProvider.notifier)
+          .recordUsage(
+            phone: phone,
+            network: _selectedNetwork,
+            serviceLabel: 'Airtime',
+            label: _pickedContactName,
+          );
+      if (!mounted) return;
       await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -126,26 +138,17 @@ class _BuyAirtimeScreenState extends ConsumerState<BuyAirtimeScreen> {
               ),
               SizedBox(height: context.rs(20)),
 
-              // 2. Recipient Phone Number
-              Text('2. Phone Number', style: AppTextStyles.titleSmall(context)),
-              SizedBox(height: context.rs(10)),
-              TextFormField(
+              // 2. Recipient Phone Number (Saved Autocomplete + Mobile Contacts Picker)
+              RecipientPhoneField(
+                title: '2. Phone Number',
+                fieldKey: const Key('buy_airtime_phone_field'),
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
-                  LengthLimitingTextInputFormatter(15),
-                ],
-                validator: DynovasFormatters.validateNigerianPhone,
-                decoration: InputDecoration(
-                  hintText: 'e.g. ${_sampleNumberFor(_selectedNetwork)}',
-                  helperText:
-                      '${_selectedNetwork.label} prefixes: ${_selectedNetwork.samplePrefixes}',
-                  prefixIcon: const Icon(
-                    Icons.phone_android_rounded,
-                    color: AppColors.richMahogany,
-                  ),
-                ),
+                selectedNetwork: _selectedNetwork,
+                hintText: 'e.g. ${_sampleNumberFor(_selectedNetwork)}',
+                prefixIcon: Icons.phone_android_rounded,
+                onContactLabelChanged: (name) => _pickedContactName = name,
+                onNetworkSelected: (network) =>
+                    setState(() => _selectedNetwork = network),
               ),
               SizedBox(height: context.rs(20)),
 

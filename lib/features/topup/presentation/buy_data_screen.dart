@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/catalog_provider.dart';
@@ -10,9 +9,11 @@ import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/bottom_sheet_picker.dart';
 import '../../../shared/widgets/network_badge.dart';
+import '../../../shared/widgets/recipient_phone_field.dart';
 import '../../../shared/widgets/transaction_pin_sheet.dart';
 import '../../../shared/widgets/transaction_result_dialog.dart';
 import '../../home/providers/demo_wallet_provider.dart';
+import '../providers/saved_recipients_provider.dart';
 
 class BuyDataScreen extends ConsumerStatefulWidget {
   const BuyDataScreen({super.key});
@@ -28,6 +29,7 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
   TelecomNetwork _selectedNetwork = TelecomNetwork.mtn;
   String _selectedDataType = 'SME';
   String? _selectedPlanId;
+  String? _pickedContactName;
   bool _submitting = false;
 
   @override
@@ -140,6 +142,15 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
       );
 
       if (!mounted) return;
+      await ref
+          .read(savedRecipientsProvider.notifier)
+          .recordUsage(
+            phone: phone,
+            network: plan.network,
+            serviceLabel: 'Data',
+            label: _pickedContactName,
+          );
+      if (!mounted) return;
       await showTransactionResultDialog(context, transaction: tx);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -186,30 +197,21 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
               ),
               SizedBox(height: context.rs(20)),
 
-              // 2. Recipient Phone Number
-              Text(
-                '2. Recipient Phone Number',
-                style: AppTextStyles.titleSmall(context),
-              ),
-              SizedBox(height: context.rs(10)),
-              TextFormField(
-                key: const Key('buy_data_phone_field'),
+              // 2. Recipient Phone Number (Saved Autocomplete + Mobile Contacts Picker)
+              RecipientPhoneField(
+                title: '2. Recipient Phone Number',
+                fieldKey: const Key('buy_data_phone_field'),
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s-]')),
-                  LengthLimitingTextInputFormatter(15),
-                ],
-                validator: DynovasFormatters.validateNigerianPhone,
-                decoration: InputDecoration(
-                  hintText: 'e.g. 08031234567',
-                  helperText:
-                      '${_selectedNetwork.label} prefixes: ${_selectedNetwork.samplePrefixes}',
-                  prefixIcon: const Icon(
-                    Icons.phone_rounded,
-                    color: AppColors.richMahogany,
-                  ),
-                ),
+                selectedNetwork: _selectedNetwork,
+                hintText: 'e.g. 08031234567',
+                prefixIcon: Icons.phone_rounded,
+                onContactLabelChanged: (name) => _pickedContactName = name,
+                onNetworkSelected: (network) {
+                  setState(() {
+                    _selectedNetwork = network;
+                    _syncDataTypeAndPlan(network);
+                  });
+                },
               ),
               SizedBox(height: context.rs(20)),
 

@@ -25,6 +25,7 @@ dependencies:
   share_plus: ^10.1.4
   path_provider: ^2.1.5
   pdf: ^3.11.3
+  flutter_native_contact_picker: ^0.0.11
 
 dev_dependencies:
   flutter_test:
