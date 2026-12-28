@@ -474,7 +474,7 @@ void main() {
   );
 
   testWidgets(
-    'Fund Wallet supports Virtual Bank & Gateway bottom sheets and credits balance',
+    'Fund Wallet lists each virtual bank in its own container with copy icon and pull-to-refresh',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1170, 2532);
       tester.view.devicePixelRatio = 3.0;
@@ -502,42 +502,33 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1900));
       await tester.pumpAndSettle();
 
+      // Home screen has pull-to-refresh indicator
+      expect(find.byKey(const Key('home_refresh_indicator')), findsOneWidget);
+
       // Open Fund Wallet from Home
       await tester.tap(find.text('Fund Wallet'));
       await tester.pumpAndSettle();
       expect(find.text('Available Wallet Balance'), findsOneWidget);
       expect(find.text('₦12,500'), findsOneWidget);
+      expect(
+        find.byKey(const Key('fund_wallet_refresh_indicator')),
+        findsOneWidget,
+      );
 
-      // Switch Virtual Bank via BottomSheet (Moniepoint -> Wema Bank)
-      await tester.tap(find.byKey(const Key('virtual_bank_picker')));
-      await tester.pumpAndSettle();
-      expect(find.text('Select Virtual Bank'), findsOneWidget);
-      await tester.tap(find.text('Wema Bank'));
-      await tester.pumpAndSettle();
+      // Card / Online tab and dropdown bank picker are removed
+      expect(find.text('Card / Online'), findsNothing);
+      expect(find.byKey(const Key('virtual_bank_picker')), findsNothing);
+      expect(find.textContaining('1%'), findsNothing);
+
+      // Each virtual bank account is listed directly in its own container
+      expect(find.text('Moniepoint MFB'), findsOneWidget);
+      expect(find.text('Wema Bank'), findsOneWidget);
       expect(find.text('7821 049 365'), findsOneWidget);
 
-      // Switch to Card / Online tab & pick Paystack via BottomSheet
-      await tester.tap(find.byKey(const Key('funding_tab_online')));
+      // Tap copy icon button on Moniepoint account
+      await tester.tap(find.byKey(const Key('copy_account_8094217653')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('funding_gateway_picker')));
-      await tester.pumpAndSettle();
-      expect(find.text('Select Payment Gateway'), findsOneWidget);
-      await tester.tap(find.text('Paystack Card / USSD'));
-      await tester.pumpAndSettle();
-
-      // Submit default ₦5,000 preview deposit -> balance becomes ₦17,500
-      final submitBtn = find.byKey(const Key('submit_online_funding_btn'));
-      await tester.scrollUntilVisible(
-        submitBtn,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(submitBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Wallet Funded'), findsOneWidget);
-      expect(find.text('₦17,500'), findsOneWidget);
+      expect(find.textContaining('Copied Moniepoint MFB'), findsOneWidget);
     },
   );
 

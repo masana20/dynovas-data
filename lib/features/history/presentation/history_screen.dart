@@ -122,6 +122,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
   }
 
+  Future<void> _handleRefresh() async {
+    await ref.read(demoWalletProvider.notifier).syncFromBackend();
+  }
+
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(demoWalletProvider);
@@ -155,9 +159,31 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Transactions',
-                    style: AppTextStyles.headlineMedium(context),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Transactions',
+                        style: AppTextStyles.headlineMedium(context),
+                      ),
+                      IconButton(
+                        key: const Key('history_refresh_btn'),
+                        tooltip: 'Refresh transactions',
+                        onPressed: wallet.loading ? null : _handleRefresh,
+                        icon: wallet.loading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.refresh_rounded,
+                                color: AppColors.ctaCopper,
+                              ),
+                      ),
+                    ],
                   ),
                   SizedBox(height: context.rs(12)),
                   Wrap(
@@ -224,63 +250,73 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
             const Divider(height: 1, color: AppColors.hairlineBorder),
 
-            // Borderless Clean Transactions List on Pure White
+            // Borderless Clean Transactions List on Pure White with Pull-to-Refresh
             Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(context.rs(32)),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.receipt_long_outlined,
-                              size: 44,
-                              color: AppColors.textMuted,
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'No transactions match this filter.',
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.bodyMedium(context),
-                            ),
-                            if (_selectedService != 'All service' ||
-                                _selectedStatus != 'All Status') ...[
-                              const SizedBox(height: 10),
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  _selectedService = 'All service';
-                                  _selectedStatus = 'All Status';
-                                }),
-                                child: Text(
-                                  'Reset filters',
-                                  style: AppTextStyles.labelLarge(
-                                    context,
-                                    color: AppColors.ctaCopper,
-                                  ),
+              child: RefreshIndicator(
+                key: const Key('history_refresh_indicator'),
+                color: AppColors.ctaCopper,
+                onRefresh: _handleRefresh,
+                child: filtered.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.all(context.rs(40)),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.receipt_long_outlined,
+                                  size: 44,
+                                  color: AppColors.textMuted,
                                 ),
-                              ),
-                            ],
-                          ],
+                                const SizedBox(height: 10),
+                                Text(
+                                  'No transactions match this filter.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.bodyMedium(context),
+                                ),
+                                if (_selectedService != 'All service' ||
+                                    _selectedStatus != 'All Status') ...[
+                                  const SizedBox(height: 10),
+                                  TextButton(
+                                    onPressed: () => setState(() {
+                                      _selectedService = 'All service';
+                                      _selectedStatus = 'All Status';
+                                    }),
+                                    child: Text(
+                                      'Reset filters',
+                                      style: AppTextStyles.labelLarge(
+                                        context,
+                                        color: AppColors.ctaCopper,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          context.rs(16),
+                          context.rs(8),
+                          context.rs(16),
+                          context.rs(24),
                         ),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final tx = filtered[index];
+                          return TransactionListTile(
+                            transaction: tx,
+                            onTap: () =>
+                                showTransactionReceiptSheet(context, tx),
+                          );
+                        },
                       ),
-                    )
-                  : ListView.builder(
-                      padding: EdgeInsets.fromLTRB(
-                        context.rs(16),
-                        context.rs(8),
-                        context.rs(16),
-                        context.rs(24),
-                      ),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final tx = filtered[index];
-                        return TransactionListTile(
-                          transaction: tx,
-                          onTap: () => showTransactionReceiptSheet(context, tx),
-                        );
-                      },
-                    ),
+              ),
             ),
           ],
         ),
