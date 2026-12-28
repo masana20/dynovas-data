@@ -59,6 +59,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     'Cable TV',
     'Electricity',
     'Exam PINs',
+    'Identity',
     'Funding',
   ];
 
@@ -76,6 +77,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       'Cable TV' => tx.category == TransactionCategory.cable,
       'Electricity' => tx.category == TransactionCategory.electricity,
       'Exam PINs' => tx.category == TransactionCategory.exam,
+      'Identity' => tx.category == TransactionCategory.identity,
       'Funding' => tx.category == TransactionCategory.funding,
       _ => true,
     };
@@ -429,6 +431,8 @@ class TransactionListTile extends StatelessWidget {
         return Icons.bolt_outlined;
       case TransactionCategory.exam:
         return Icons.school_outlined;
+      case TransactionCategory.identity:
+        return Icons.verified_user_outlined;
       case TransactionCategory.funding:
         return Icons.account_balance_wallet_outlined;
     }

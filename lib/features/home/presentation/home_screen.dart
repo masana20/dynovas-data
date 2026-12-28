@@ -88,6 +88,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       icon: Icons.school_rounded,
       colors: [Color(0xFF331202), Color(0xFFA34B12)],
     ),
+    _PromoSlide(
+      headline: 'VERIFY IDENTITY &\nNIN PDF SLIPS.',
+      subtitle: 'NIN • BVN • CAC • TIN • Licence',
+      ctaLabel: 'Verify Now',
+      route: '/verify-identity',
+      icon: Icons.verified_user_rounded,
+      colors: [Color(0xFF2B1002), Color(0xFF833404)],
+    ),
   ];
 
   @override

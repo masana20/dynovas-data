@@ -59,6 +59,13 @@ class ServicesScreen extends StatelessWidget {
           'Conveniently generate WAEC, NECO, NABTEB, NBAIS and JAMB result checker PINs.',
       route: '/exam-pin',
       watermarkIcon: Icons.dialpad_rounded,
+    ),
+    _ServiceDirectoryItem(
+      title: 'Verify Identity',
+      description:
+          'Instant NIN & BVN verification, CAC, TIN, Driver\'s Licence & official PDF slips.',
+      route: '/verify-identity',
+      watermarkIcon: Icons.verified_user_rounded,
       badge: 'New',
     ),
     _ServiceDirectoryItem(

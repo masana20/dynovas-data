@@ -40,6 +40,7 @@ class NotificationRouteTarget {
     '/cable-tv',
     '/electricity',
     '/exam-pin',
+    '/verify-identity',
     '/fund-wallet',
     '/notifications',
   };
@@ -62,6 +63,11 @@ class NotificationRouteTarget {
       'cable' || 'cable_tv' || 'cable-tv' || 'tv' => '/cable-tv',
       'electricity' || 'nepa' || 'power' => '/electricity',
       'exam' || 'exam_pin' || 'exam-pin' || 'epin' => '/exam-pin',
+      'identity' ||
+      'verify_identity' ||
+      'verify-identity' ||
+      'nin' ||
+      'bvn' => '/verify-identity',
       'wallet' || 'fund' || 'fund_wallet' || 'fund-wallet' => '/fund-wallet',
       'transaction' || 'transactions' || 'history' => '/transactions',
       'services' => '/services',
@@ -89,6 +95,7 @@ class NotificationRouteTarget {
             : 'Cable TV',
       '/electricity' => 'Pay Electricity',
       '/exam-pin' => 'Exam PINs',
+      '/verify-identity' => 'Verify Identity',
       '/fund-wallet' => 'Fund Wallet',
       '/transactions' =>
         transactionId != null ? 'View Receipt' : 'Transactions',

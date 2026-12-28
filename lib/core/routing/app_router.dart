@@ -7,6 +7,7 @@ import '../../features/auth/presentation/signup_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/home/presentation/main_shell_screen.dart';
+import '../../features/identity/presentation/verify_identity_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/profile/presentation/bank_settings_screen.dart';
@@ -170,6 +171,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'exam-pin',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const ExamPinScreen(),
+      ),
+      GoRoute(
+        path: '/verify-identity',
+        name: 'verify-identity',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const VerifyIdentityScreen(),
       ),
       GoRoute(
         path: '/fund-wallet',

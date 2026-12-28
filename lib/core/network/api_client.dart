@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -94,6 +95,71 @@ class ApiClient {
     bool auth = true,
   }) {
     return _send('DELETE', path, body: body, auth: auth);
+  }
+
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, String>? query,
+    bool auth = true,
+    bool isRetryAfterRefresh = false,
+  }) async {
+    final headers = <String, String>{'Accept': 'application/pdf, */*'};
+    if (auth) {
+      final token = await tokenStorage.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    final uri = _uri(path, query);
+    http.Response response;
+    try {
+      response = await _http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 45));
+    } on TimeoutException {
+      throw const ApiException(
+        message: 'Download timed out. Please check your internet and retry.',
+        code: 'TIMEOUT',
+      );
+    } catch (_) {
+      throw const ApiException(
+        message: 'Unable to download file from Dynovas server.',
+        code: 'NETWORK_ERROR',
+      );
+    }
+
+    if (response.statusCode == 401 &&
+        auth &&
+        !isRetryAfterRefresh &&
+        !path.startsWith('/auth/')) {
+      final refreshed = await _tryRefreshSession();
+      if (refreshed) {
+        return getBytes(
+          path,
+          query: query,
+          auth: auth,
+          isRetryAfterRefresh: true,
+        );
+      }
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String msg = 'Unable to download file (HTTP ${response.statusCode}).';
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['message'] != null) {
+          msg = decoded['message'].toString();
+        }
+      } catch (_) {}
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: msg,
+        code: 'DOWNLOAD_FAILED',
+      );
+    }
+
+    return response.bodyBytes;
   }
 
   Future<Map<String, dynamic>> _send(

@@ -71,7 +71,15 @@ class DataPlan {
   final String? badge;
 }
 
-enum TransactionCategory { data, airtime, cable, electricity, exam, funding }
+enum TransactionCategory {
+  data,
+  airtime,
+  cable,
+  electricity,
+  exam,
+  identity,
+  funding,
+}
 
 class DemoTransaction {
   const DemoTransaction({
@@ -132,6 +140,8 @@ class DemoTransaction {
         return TransactionCategory.electricity;
       case 'exam':
         return TransactionCategory.exam;
+      case 'identity':
+        return TransactionCategory.identity;
       default:
         return TransactionCategory.funding;
     }

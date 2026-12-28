@@ -122,6 +122,8 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
         return NotificationCategory.electricity;
       case TransactionCategory.exam:
         return NotificationCategory.exam;
+      case TransactionCategory.identity:
+        return NotificationCategory.security;
       case TransactionCategory.funding:
         return NotificationCategory.wallet;
     }
@@ -442,6 +444,87 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
       },
     );
     return _applyBackendTxResult(res);
+  }
+
+  /// Calls `POST /identity/verify` (or returns a preview verification in mock mode)
+  /// and returns the raw `data` envelope containing `transaction`, `verification`,
+  /// `availableSlips`, and `walletBalanceNgn`.
+  Future<Map<String, dynamic>> verifyIdentity({
+    required String planId,
+    required String serviceName,
+    required String providerCode,
+    required int priceNgn,
+    required String identifier,
+    String? firstname,
+    String? lastname,
+    String? dob,
+    required String reason,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      final tx = recordDemoPurchase(
+        title: serviceName,
+        recipient: identifier,
+        provider: providerCode,
+        amountNgn: priceNgn,
+        category: TransactionCategory.identity,
+      );
+      final isNin = providerCode.toUpperCase() == 'NIN';
+      return {
+        'transaction': tx,
+        'verification': <String, dynamic>{
+          'id': 9001,
+          'status': 'verified',
+          'nin': isNin ? identifier : null,
+          'bvn': providerCode.toUpperCase() == 'BVN' ? identifier : null,
+          'firstname': (firstname != null && firstname.trim().isNotEmpty)
+              ? firstname.trim().toUpperCase()
+              : 'AUWAL',
+          'lastname': (lastname != null && lastname.trim().isNotEmpty)
+              ? lastname.trim().toUpperCase()
+              : 'SADIQ',
+          'birthdate': (dob != null && dob.trim().isNotEmpty)
+              ? dob.trim()
+              : '1994-05-12',
+          'gender': 'Male',
+          'state_of_origin': 'Kano',
+        }..removeWhere((_, v) => v == null),
+        'availableSlips': isNin
+            ? [
+                {'code': 'regular_slip', 'label': 'Regular NIN Slip (PDF)'},
+                {'code': 'standard_slip', 'label': 'Standard NIN Slip (PDF)'},
+                {'code': 'premium_slip', 'label': 'Premium NIN Slip (PDF)'},
+              ]
+            : [
+                {'code': 'report', 'label': 'Verification Report (PDF)'},
+              ],
+        'walletBalanceNgn': state.balanceNgn,
+      };
+    }
+
+    final idemKey = _makeIdempotencyKey('idv');
+    final res = await _api.post(
+      '/identity/verify',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'planId': planId,
+        'identifier': identifier.trim(),
+        if (firstname != null && firstname.trim().isNotEmpty)
+          'firstname': firstname.trim(),
+        if (lastname != null && lastname.trim().isNotEmpty)
+          'lastname': lastname.trim(),
+        if (dob != null && dob.trim().isNotEmpty) 'dob': dob.trim(),
+        'consentObtained': true,
+        'consentMethod': 'online_checkbox',
+        'reason': reason,
+        ..._authBody(authCred),
+      },
+    );
+
+    final tx = _applyBackendTxResult(res);
+    final data = Map<String, dynamic>.from(res['data'] as Map);
+    data['transaction'] = tx;
+    return data;
   }
 
   DemoTransaction recordDemoPurchase({
