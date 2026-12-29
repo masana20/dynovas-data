@@ -42,6 +42,7 @@ class NotificationRouteTarget {
     '/exam-pin',
     '/verify-identity',
     '/fund-wallet',
+    '/kyc-upgrade',
     '/notifications',
   };
 
@@ -97,6 +98,7 @@ class NotificationRouteTarget {
       '/exam-pin' => 'Exam PINs',
       '/verify-identity' => 'Verify Identity',
       '/fund-wallet' => 'Fund Wallet',
+      '/kyc-upgrade' => 'Upgrade KYC',
       '/transactions' =>
         transactionId != null ? 'View Receipt' : 'Transactions',
       '/services' => 'Services',

@@ -293,7 +293,85 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ],
                       ),
-                      SizedBox(height: context.rs(18)),
+                      SizedBox(height: context.rs(14)),
+
+                      // 1b. KYC Upgrade Warning Banner (hidden automatically once verified)
+                      if (auth.user != null && !auth.user!.isKycVerified) ...[
+                        Material(
+                          color: const Color(0xFFFFF8ED),
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            key: const Key('home_kyc_upgrade_banner'),
+                            onTap: () => context.push('/kyc-upgrade'),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: double.infinity,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.rs(12),
+                                vertical: context.rs(11),
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(
+                                    0xFFF59E0B,
+                                  ).withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      color: const Color(
+                                        0xFFF59E0B,
+                                      ).withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: const Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: Color(0xFFB45309),
+                                      size: 20,
+                                    ),
+                                  ),
+                                  SizedBox(width: context.rs(10)),
+                                  const Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Upgrade KYC to get more bank accounts',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF78350F),
+                                          ),
+                                        ),
+                                        SizedBox(height: 2),
+                                        Text(
+                                          'Tap to verify your NIN or BVN and unlock multiple account numbers.',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF92400E),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Color(0xFFB45309),
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: context.rs(14)),
+                      ],
 
                       // 2. Unified Brand Wallet Card (matching clean fintech card)
                       ClipRRect(

@@ -15,6 +15,9 @@ class AuthUser {
     this.id,
     this.referralCode,
     this.virtualAccounts = const [],
+    this.kycStatus = 'none',
+    this.kycIdType,
+    this.kycIdLast4,
   });
 
   final String? id;
@@ -24,6 +27,37 @@ class AuthUser {
   final String phone;
   final String? referralCode;
   final List<VirtualBankAccount> virtualAccounts;
+  final String kycStatus;
+  final String? kycIdType;
+  final String? kycIdLast4;
+
+  bool get isKycVerified => kycStatus.toLowerCase() == 'verified';
+
+  AuthUser copyWith({
+    String? id,
+    String? fullName,
+    String? username,
+    String? email,
+    String? phone,
+    String? referralCode,
+    List<VirtualBankAccount>? virtualAccounts,
+    String? kycStatus,
+    String? kycIdType,
+    String? kycIdLast4,
+  }) {
+    return AuthUser(
+      id: id ?? this.id,
+      fullName: fullName ?? this.fullName,
+      username: username ?? this.username,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      referralCode: referralCode ?? this.referralCode,
+      virtualAccounts: virtualAccounts ?? this.virtualAccounts,
+      kycStatus: kycStatus ?? this.kycStatus,
+      kycIdType: kycIdType ?? this.kycIdType,
+      kycIdLast4: kycIdLast4 ?? this.kycIdLast4,
+    );
+  }
 
   String get firstName {
     final trimmed = fullName.trim();
@@ -77,6 +111,9 @@ class AuthUser {
       phone: (json['phone'] ?? '').toString(),
       referralCode: json['referralCode']?.toString(),
       virtualAccounts: accounts,
+      kycStatus: (json['kycStatus'] ?? 'none').toString(),
+      kycIdType: json['kycIdType']?.toString(),
+      kycIdLast4: json['kycIdLast4']?.toString(),
     );
   }
 }
@@ -1042,6 +1079,87 @@ class AuthNotifier extends StateNotifier<AuthState> {
         message: 'Unable to reset password right now. Please try again.',
       );
     }
+  }
+
+  Future<({bool success, String message, int accountsCount})> upgradeKyc({
+    required String idType,
+    required String idNumber,
+  }) async {
+    final normalizedType = idType.trim().toLowerCase();
+    final digits = idNumber.replaceAll(RegExp(r'\D'), '');
+    if (normalizedType != 'nin' && normalizedType != 'bvn') {
+      return (
+        success: false,
+        message: 'Please select a valid ID type (NIN or BVN).',
+        accountsCount: 0,
+      );
+    }
+    if (digits.length != 11) {
+      return (
+        success: false,
+        message:
+            'Please enter a valid 11-digit ${normalizedType.toUpperCase()} number.',
+        accountsCount: 0,
+      );
+    }
+
+    if (isLiveApi) {
+      try {
+        final res = await _api.post(
+          '/users/me/kyc',
+          body: {'idType': normalizedType, 'idNumber': digits},
+        );
+        final data = res['data'];
+        int accountsCount = state.user?.virtualAccounts.length ?? 0;
+        if (data is Map<String, dynamic>) {
+          final userJson = data['user'];
+          if (userJson is Map<String, dynamic>) {
+            final updatedUser = AuthUser.fromApiJson(userJson);
+            accountsCount = updatedUser.virtualAccounts.length;
+            state = state.copyWith(user: updatedUser, savedUser: updatedUser);
+          } else if (state.user != null) {
+            final updatedUser = state.user!.copyWith(
+              kycStatus: 'verified',
+              kycIdType: normalizedType,
+              kycIdLast4: digits.substring(digits.length - 4),
+            );
+            state = state.copyWith(user: updatedUser, savedUser: updatedUser);
+          }
+          final accountsRaw = data['virtualAccounts'];
+          if (accountsRaw is List) {
+            accountsCount = accountsRaw.length;
+          }
+        }
+        return (
+          success: true,
+          message: (res['message'] ?? 'KYC upgraded successfully.').toString(),
+          accountsCount: accountsCount,
+        );
+      } on ApiException catch (e) {
+        return (success: false, message: e.message, accountsCount: 0);
+      } catch (_) {
+        return (
+          success: false,
+          message: 'Unable to upgrade KYC right now. Please try again.',
+          accountsCount: 0,
+        );
+      }
+    }
+
+    // Preview / Mock mode
+    if (state.user != null) {
+      final updatedUser = state.user!.copyWith(
+        kycStatus: 'verified',
+        kycIdType: normalizedType,
+        kycIdLast4: digits.substring(digits.length - 4),
+      );
+      state = state.copyWith(user: updatedUser, savedUser: updatedUser);
+    }
+    return (
+      success: true,
+      message: 'KYC upgraded successfully! Additional bank accounts unlocked.',
+      accountsCount: state.user?.virtualAccounts.length ?? 2,
+    );
   }
 
   Future<void> signOut() async {

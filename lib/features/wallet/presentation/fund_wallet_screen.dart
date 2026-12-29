@@ -239,7 +239,7 @@ class _FundWalletScreenState extends ConsumerState<FundWalletScreen> {
               ),
               SizedBox(height: context.rs(4)),
               Text(
-                'Transfer to any account below to fund your Dynovas wallet automatically. Pull down to refresh after transfer.',
+                'Transfer to any account below to fund your Dynovas wallet automatically. Standard bank transfer charges apply. Pull down to refresh after transfer.',
                 style: AppTextStyles.bodySmall(context),
               ),
               SizedBox(height: context.rs(12)),
