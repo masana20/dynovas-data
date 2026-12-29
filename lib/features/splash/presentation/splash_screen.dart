@@ -77,8 +77,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         }
         ref.read(demoWalletProvider.notifier).syncFromBackend();
         ref.read(notificationsProvider.notifier).syncFromBackend();
+        if (ref
+            .read(notificationsProvider.notifier)
+            .consumePendingNavigation()) {
+          return;
+        }
+        context.go('/home');
+        return;
       }
-      context.go(auth.isAuthenticated ? '/home' : '/login');
+      context.go('/login');
     });
   }
 

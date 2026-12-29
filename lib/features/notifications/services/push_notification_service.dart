@@ -159,6 +159,24 @@ class PushNotificationService {
       FirebaseMessaging.onBackgroundMessage(dynovasFirebaseBackgroundHandler);
 
       final messaging = FirebaseMessaging.instance;
+
+      // Capture background/cold-start notification taps IMMEDIATELY (before
+      // permission/APNs/token calls) so post-login deep-link routing is never missed.
+      _onOpenedAppSub?.cancel();
+      _onOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        final target = NotificationRouteTarget.fromMap(message.data);
+        onNotificationTap(target.toPayloadJson());
+      });
+
+      final initialMessage = await messaging.getInitialMessage().timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
+      if (initialMessage != null) {
+        final target = NotificationRouteTarget.fromMap(initialMessage.data);
+        onNotificationTap(target.toPayloadJson());
+      }
+
       await messaging
           .requestPermission(
             alert: true,
@@ -228,23 +246,6 @@ class PushNotificationService {
           ),
         );
       });
-
-      // Background tap -> route directly to target screen
-      _onOpenedAppSub?.cancel();
-      _onOpenedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
-        final target = NotificationRouteTarget.fromMap(message.data);
-        onNotificationTap(target.toPayloadJson());
-      });
-
-      // Killed-state cold launch tap -> route directly to target screen
-      final initialMessage = await messaging.getInitialMessage().timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => null,
-      );
-      if (initialMessage != null) {
-        final target = NotificationRouteTarget.fromMap(initialMessage.data);
-        onNotificationTap(target.toPayloadJson());
-      }
 
       fcmReady = true;
     } on MissingPluginException {

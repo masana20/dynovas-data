@@ -40,14 +40,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   void _scheduleOpenInitialReceipt(String? txId) {
     if (txId == null || txId.isEmpty || txId == _handledInitialTxId) return;
     _handledInitialTxId = txId;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final txs = ref.read(demoWalletProvider).transactions;
-      for (final tx in txs) {
-        if (tx.id == txId || tx.reference == txId) {
-          showTransactionReceiptSheet(context, tx);
-          return;
+      DemoTransaction? findTx() {
+        for (final tx in ref.read(demoWalletProvider).transactions) {
+          if (tx.id == txId || tx.reference == txId) return tx;
         }
+        return null;
+      }
+
+      var match = findTx();
+      if (match == null) {
+        await ref.read(demoWalletProvider.notifier).syncFromBackend();
+        if (!mounted) return;
+        match = findTx();
+      }
+      if (match != null && mounted) {
+        showTransactionReceiptSheet(context, match);
       }
     });
   }
