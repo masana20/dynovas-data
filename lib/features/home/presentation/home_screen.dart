@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,8 +40,28 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _promoController = PageController();
+  Timer? _promoTimer;
   int _promoIndex = 0;
   bool _securityPromptOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startPromoAutoSlide();
+  }
+
+  void _startPromoAutoSlide() {
+    _promoTimer?.cancel();
+    _promoTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_promoController.hasClients) return;
+      final nextPage = (_promoIndex + 1) % _promos.length;
+      _promoController.animateToPage(
+        nextPage,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeInOutCubic,
+      );
+    });
+  }
 
   void _maybeShowFirstLoginSecurityDialog(AuthState auth) {
     if (_securityPromptOpen ||
@@ -100,6 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _promoTimer?.cancel();
     _promoController.dispose();
     super.dispose();
   }
