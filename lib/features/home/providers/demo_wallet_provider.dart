@@ -66,6 +66,42 @@ class MeterVerifyInfo {
   final String meterType;
 }
 
+class DataFallbackOption {
+  const DataFallbackOption({
+    required this.provider,
+    required this.planId,
+    required this.planName,
+    required this.originalPriceNgn,
+    required this.fallbackPriceNgn,
+    required this.message,
+  });
+
+  final String provider;
+  final String planId;
+  final String planName;
+  final double originalPriceNgn;
+  final double fallbackPriceNgn;
+  final String message;
+
+  static DataFallbackOption? fromJson(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    if (raw['available'] != true) return null;
+    final fbPrice = (raw['fallbackPriceNgn'] as num?)?.toDouble() ?? 0;
+    if (fbPrice <= 0) return null;
+    return DataFallbackOption(
+      provider: (raw['provider'] ?? 'bankaura').toString(),
+      planId: (raw['planId'] ?? '').toString(),
+      planName: (raw['planName'] ?? 'Data Plan').toString(),
+      originalPriceNgn: (raw['originalPriceNgn'] as num?)?.toDouble() ?? 0,
+      fallbackPriceNgn: fbPrice,
+      message:
+          (raw['message'] ??
+                  'This cheaper option is not available right now. Would you like to buy via our alternative route at ₦${fbPrice.toStringAsFixed(0)} instead?')
+              .toString(),
+    );
+  }
+}
+
 class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
   DemoWalletNotifier(this._ref, this._api)
     : super(
@@ -218,22 +254,27 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
     return _applyBackendTxResult(res);
   }
 
-  Future<DemoTransaction> purchaseData({
+  Future<({DemoTransaction transaction, DataFallbackOption? fallbackOption})>
+  purchaseDataWithFallback({
     required DataPlan plan,
     required String phone,
     required TransactionAuthCredential authCred,
+    bool useFallbackProvider = false,
   }) async {
     if (!isLiveApi) {
-      return recordDemoPurchase(
+      final tx = recordDemoPurchase(
         title: '${plan.network.label} ${plan.volume} ${plan.category} Data',
         recipient: phone,
         provider: plan.network.label,
         amountNgn: plan.priceNgn,
         category: TransactionCategory.data,
       );
+      return (transaction: tx, fallbackOption: null);
     }
 
-    final idemKey = _makeIdempotencyKey('data');
+    final idemKey = _makeIdempotencyKey(
+      useFallbackProvider ? 'datafb' : 'data',
+    );
     final res = await _api.post(
       '/vtu/data',
       extraHeaders: _authHeaders(authCred, idemKey),
@@ -241,10 +282,29 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
         'planId': plan.id,
         'phone': phone,
         'portedNumber': true,
+        if (useFallbackProvider) 'useFallbackProvider': true,
         ..._authBody(authCred),
       },
     );
-    return _applyBackendTxResult(res);
+    final data = res['data'] as Map<String, dynamic>?;
+    final fallbackOption = DataFallbackOption.fromJson(data?['fallbackOption']);
+    final tx = _applyBackendTxResult(res);
+    return (transaction: tx, fallbackOption: fallbackOption);
+  }
+
+  Future<DemoTransaction> purchaseData({
+    required DataPlan plan,
+    required String phone,
+    required TransactionAuthCredential authCred,
+    bool useFallbackProvider = false,
+  }) async {
+    final res = await purchaseDataWithFallback(
+      plan: plan,
+      phone: phone,
+      authCred: authCred,
+      useFallbackProvider: useFallbackProvider,
+    );
+    return res.transaction;
   }
 
   Future<DemoTransaction> purchaseAirtime({

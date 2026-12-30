@@ -131,14 +131,18 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
 
     setState(() => _submitting = true);
     try {
-      final tx = await runWithProcessingDialog(
+      final outcome = await runWithProcessingDialog(
         context,
         title: 'Processing Data Order...',
         subtitle:
             'Delivering ${plan.network.label} ${plan.volume} to $phone. Please wait...',
         task: () => ref
             .read(demoWalletProvider.notifier)
-            .purchaseData(plan: plan, phone: phone, authCred: authCred),
+            .purchaseDataWithFallback(
+              plan: plan,
+              phone: phone,
+              authCred: authCred,
+            ),
       );
 
       if (!mounted) return;
@@ -151,7 +155,83 @@ class _BuyDataScreenState extends ConsumerState<BuyDataScreen> {
             label: _pickedContactName,
           );
       if (!mounted) return;
-      await showTransactionResultDialog(context, transaction: tx);
+
+      final fallback = outcome.fallbackOption;
+      if (fallback != null) {
+        final fbLabel = DynovasFormatters.ngn(
+          fallback.fallbackPriceNgn.round(),
+        );
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogCtx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: Row(
+              children: const [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: Color(0xFFB45309),
+                  size: 24,
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Plan Unavailable Now',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            content: Text(
+              fallback.message,
+              style: const TextStyle(fontSize: 13.5, height: 1.4),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.richMahogany,
+                ),
+                child: Text('Confirm $fbLabel'),
+              ),
+            ],
+          ),
+        );
+
+        if (confirmed == true && mounted) {
+          final fallbackOutcome = await runWithProcessingDialog(
+            context,
+            title: 'Processing Alternative Route...',
+            subtitle:
+                'Delivering ${plan.network.label} ${plan.volume} ($fbLabel) to $phone. Please wait...',
+            task: () => ref
+                .read(demoWalletProvider.notifier)
+                .purchaseDataWithFallback(
+                  plan: plan,
+                  phone: phone,
+                  authCred: authCred,
+                  useFallbackProvider: true,
+                ),
+          );
+          if (!mounted) return;
+          await showTransactionResultDialog(
+            context,
+            transaction: fallbackOutcome.transaction,
+          );
+          return;
+        }
+      }
+
+      if (!mounted) return;
+      await showTransactionResultDialog(
+        context,
+        transaction: outcome.transaction,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       await showTransactionErrorDialog(context, message: e.message);
