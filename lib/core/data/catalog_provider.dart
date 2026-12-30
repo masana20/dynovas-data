@@ -3,28 +3,58 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../network/api_client.dart';
 import 'mock_data.dart';
 
+class PromoBannerItem {
+  const PromoBannerItem({
+    required this.id,
+    required this.headline,
+    required this.subtitle,
+    required this.ctaLabel,
+    required this.actionType,
+    required this.actionValue,
+    this.imageUrl,
+    this.iconName = 'campaign',
+    this.gradientStart = '#250D01',
+    this.gradientEnd = '#762B01',
+  });
+
+  final String id;
+  final String headline;
+  final String subtitle;
+  final String ctaLabel;
+  final String? imageUrl;
+  final String actionType; // 'route' | 'whatsapp' | 'url'
+  final String actionValue;
+  final String iconName;
+  final String gradientStart;
+  final String gradientEnd;
+}
+
 class CatalogState {
   const CatalogState({
     required this.dataPlans,
     required this.cablePlans,
+    this.promoBanners = const [],
     required this.loadedFromBackend,
     this.loading = false,
   });
 
   final List<DataPlan> dataPlans;
   final List<UtilityPlan> cablePlans;
+  final List<PromoBannerItem> promoBanners;
   final bool loadedFromBackend;
   final bool loading;
 
   CatalogState copyWith({
     List<DataPlan>? dataPlans,
     List<UtilityPlan>? cablePlans,
+    List<PromoBannerItem>? promoBanners,
     bool? loadedFromBackend,
     bool? loading,
   }) {
     return CatalogState(
       dataPlans: dataPlans ?? this.dataPlans,
       cablePlans: cablePlans ?? this.cablePlans,
+      promoBanners: promoBanners ?? this.promoBanners,
       loadedFromBackend: loadedFromBackend ?? this.loadedFromBackend,
       loading: loading ?? this.loading,
     );
@@ -129,6 +159,32 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
         }
       }
 
+      final parsedBanners = <PromoBannerItem>[];
+      final rawBanners = data['promoBanners'];
+      if (rawBanners is List) {
+        for (final item in rawBanners) {
+          if (item is Map<String, dynamic>) {
+            final actionVal = (item['actionValue'] ?? '').toString().trim();
+            if (actionVal.isEmpty) continue;
+            final img = item['imageUrl']?.toString().trim();
+            parsedBanners.add(
+              PromoBannerItem(
+                id: (item['id'] ?? '').toString(),
+                headline: (item['headline'] ?? '').toString(),
+                subtitle: (item['subtitle'] ?? '').toString(),
+                ctaLabel: (item['ctaLabel'] ?? '').toString(),
+                imageUrl: (img != null && img.isNotEmpty) ? img : null,
+                actionType: (item['actionType'] ?? 'route').toString(),
+                actionValue: actionVal,
+                iconName: (item['iconName'] ?? 'campaign').toString(),
+                gradientStart: (item['gradientStart'] ?? '#250D01').toString(),
+                gradientEnd: (item['gradientEnd'] ?? '#762B01').toString(),
+              ),
+            );
+          }
+        }
+      }
+
       state = state.copyWith(
         dataPlans: parsedDataPlans.isNotEmpty
             ? parsedDataPlans
@@ -136,6 +192,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
         cablePlans: parsedCablePlans.isNotEmpty
             ? parsedCablePlans
             : state.cablePlans,
+        promoBanners: parsedBanners,
         loadedFromBackend: true,
         loading: false,
       );

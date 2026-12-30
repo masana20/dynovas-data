@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/data/catalog_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -21,6 +23,8 @@ class _PromoSlide {
     required this.route,
     required this.icon,
     required this.colors,
+    this.imageUrl,
+    this.actionType = 'route',
   });
 
   final String headline;
@@ -29,6 +33,8 @@ class _PromoSlide {
   final String route;
   final IconData icon;
   final List<Color> colors;
+  final String? imageUrl;
+  final String actionType;
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -44,6 +50,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _promoIndex = 0;
   bool _securityPromptOpen = false;
 
+  int _activePromoCount = _promos.length;
+
   @override
   void initState() {
     super.initState();
@@ -53,14 +61,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _startPromoAutoSlide() {
     _promoTimer?.cancel();
     _promoTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      if (!mounted || !_promoController.hasClients) return;
-      final nextPage = (_promoIndex + 1) % _promos.length;
+      if (!mounted || !_promoController.hasClients || _activePromoCount <= 1) {
+        return;
+      }
+      final nextPage = (_promoIndex + 1) % _activePromoCount;
       _promoController.animateToPage(
         nextPage,
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeInOutCubic,
       );
     });
+  }
+
+  static Color _parseHexColor(String hex, Color fallback) {
+    final cleaned = hex.replaceAll('#', '').trim();
+    if (cleaned.length == 6) {
+      final parsed = int.tryParse('FF$cleaned', radix: 16);
+      if (parsed != null) return Color(parsed);
+    }
+    return fallback;
+  }
+
+  static IconData _iconForName(String name) {
+    switch (name.toLowerCase()) {
+      case 'wifi':
+        return Icons.wifi_tethering_rounded;
+      case 'bolt':
+        return Icons.bolt_rounded;
+      case 'school':
+        return Icons.school_rounded;
+      case 'verified':
+        return Icons.verified_user_rounded;
+      default:
+        return Icons.campaign_rounded;
+    }
+  }
+
+  Future<void> _handleBannerTap(_PromoSlide slide) async {
+    final target = slide.route.trim();
+    if (target.isEmpty) return;
+    if (slide.actionType == 'whatsapp' ||
+        slide.actionType == 'url' ||
+        target.startsWith('http://') ||
+        target.startsWith('https://')) {
+      final uri = Uri.tryParse(target);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+    if (mounted) {
+      context.push(target);
+    }
   }
 
   void _maybeShowFirstLoginSecurityDialog(AuthState auth) {
@@ -659,145 +711,254 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       SizedBox(height: context.rs(20)),
 
-                      // 4. Swipeable Promo Banner Carousel + 3 minimal dots
-                      SizedBox(
-                        height: context.rs(140),
-                        child: PageView.builder(
-                          controller: _promoController,
-                          itemCount: _promos.length,
-                          onPageChanged: (i) => setState(() => _promoIndex = i),
-                          itemBuilder: (context, index) {
-                            final slide = _promos[index];
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 1,
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => context.push(slide.route),
-                                  child: Ink(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: slide.colors,
+                      // 4. Swipeable Promo Banner Carousel (API-driven with offline fallback)
+                      Builder(
+                        builder: (context) {
+                          final apiBanners = ref
+                              .watch(catalogProvider)
+                              .promoBanners;
+                          final slides = apiBanners.isNotEmpty
+                              ? apiBanners
+                                    .map(
+                                      (b) => _PromoSlide(
+                                        headline: b.headline,
+                                        subtitle: b.subtitle,
+                                        ctaLabel: b.ctaLabel,
+                                        route: b.actionValue,
+                                        actionType: b.actionType,
+                                        imageUrl: b.imageUrl,
+                                        icon: _iconForName(b.iconName),
+                                        colors: [
+                                          _parseHexColor(
+                                            b.gradientStart,
+                                            const Color(0xFF250D01),
+                                          ),
+                                          _parseHexColor(
+                                            b.gradientEnd,
+                                            const Color(0xFF762B01),
+                                          ),
+                                        ],
                                       ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        Positioned(
-                                          right: -10,
-                                          bottom: -14,
-                                          child: Icon(
-                                            slide.icon,
-                                            size: context.rs(110),
-                                            color: AppColors.warmCaramel
-                                                .withValues(alpha: 0.16),
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: context.rs(18),
-                                            vertical: context.rs(16),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    slide.headline,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style:
-                                                        AppTextStyles.headlineSmall(
-                                                          context,
-                                                          color: AppColors
-                                                              .pureWhite,
-                                                        ).copyWith(
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                          height: 1.18,
-                                                        ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    slide.subtitle,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style:
-                                                        AppTextStyles.labelSmall(
-                                                          context,
-                                                          color: Colors.white70,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 12,
-                                                      vertical: 5,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: AppColors.warmCaramel,
-                                                  borderRadius:
-                                                      BorderRadius.circular(99),
-                                                ),
-                                                child: Text(
-                                                  slide.ctaLabel,
-                                                  style:
-                                                      AppTextStyles.labelSmall(
+                                    )
+                                    .toList()
+                              : _promos;
+                          _activePromoCount = slides.length;
+                          final safeIndex = _promoIndex >= slides.length
+                              ? 0
+                              : _promoIndex;
+
+                          return Column(
+                            children: [
+                              SizedBox(
+                                height: context.rs(140),
+                                child: PageView.builder(
+                                  controller: _promoController,
+                                  itemCount: slides.length,
+                                  onPageChanged: (i) =>
+                                      setState(() => _promoIndex = i),
+                                  itemBuilder: (context, index) {
+                                    final slide = slides[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 1,
+                                      ),
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                          onTap: () => _handleBannerTap(slide),
+                                          child: slide.imageUrl != null
+                                              ? Image.network(
+                                                  slide.imageUrl!,
+                                                  fit: BoxFit.cover,
+                                                  width: double.infinity,
+                                                  height: double.infinity,
+                                                  errorBuilder:
+                                                      (
                                                         context,
-                                                        color: AppColors
-                                                            .deepEspresso,
-                                                      ).copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w600,
+                                                        error,
+                                                        stackTrace,
+                                                      ) => Container(
+                                                        color: const Color(
+                                                          0xFF250D01,
+                                                        ),
+                                                        alignment:
+                                                            Alignment.center,
+                                                        child: Text(
+                                                          slide
+                                                                  .headline
+                                                                  .isNotEmpty
+                                                              ? slide.headline
+                                                              : 'Dynovas Data',
+                                                          style:
+                                                              const TextStyle(
+                                                                color: Colors
+                                                                    .white,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                              ),
+                                                        ),
                                                       ),
+                                                )
+                                              : Ink(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin: Alignment.topLeft,
+                                                      end:
+                                                          Alignment.bottomRight,
+                                                      colors: slide.colors,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
+                                                  child: Stack(
+                                                    children: [
+                                                      Positioned(
+                                                        right: -10,
+                                                        bottom: -14,
+                                                        child: Icon(
+                                                          slide.icon,
+                                                          size: context.rs(110),
+                                                          color: AppColors
+                                                              .warmCaramel
+                                                              .withValues(
+                                                                alpha: 0.16,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      Padding(
+                                                        padding:
+                                                            EdgeInsets.symmetric(
+                                                              horizontal:
+                                                                  context.rs(
+                                                                    18,
+                                                                  ),
+                                                              vertical: context
+                                                                  .rs(16),
+                                                            ),
+                                                        child: Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment
+                                                                  .spaceBetween,
+                                                          children: [
+                                                            Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              children: [
+                                                                Text(
+                                                                  slide
+                                                                      .headline,
+                                                                  maxLines: 2,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style:
+                                                                      AppTextStyles.headlineSmall(
+                                                                        context,
+                                                                        color: AppColors
+                                                                            .pureWhite,
+                                                                      ).copyWith(
+                                                                        fontWeight:
+                                                                            FontWeight.w700,
+                                                                        height:
+                                                                            1.18,
+                                                                      ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  height: 4,
+                                                                ),
+                                                                Text(
+                                                                  slide
+                                                                      .subtitle,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: AppTextStyles.labelSmall(
+                                                                    context,
+                                                                    color: Colors
+                                                                        .white70,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                            if (slide
+                                                                .ctaLabel
+                                                                .isNotEmpty)
+                                                              Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          12,
+                                                                      vertical:
+                                                                          5,
+                                                                    ),
+                                                                decoration: BoxDecoration(
+                                                                  color: AppColors
+                                                                      .warmCaramel,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        99,
+                                                                      ),
+                                                                ),
+                                                                child: Text(
+                                                                  slide
+                                                                      .ctaLabel,
+                                                                  style:
+                                                                      AppTextStyles.labelSmall(
+                                                                        context,
+                                                                        color: AppColors
+                                                                            .deepEspresso,
+                                                                      ).copyWith(
+                                                                        fontWeight:
+                                                                            FontWeight.w600,
+                                                                      ),
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
                                         ),
-                                      ],
-                                    ),
-                                  ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                      SizedBox(height: context.rs(10)),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(_promos.length, (i) {
-                          final active = i == _promoIndex;
-                          return AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: active ? 7 : 6,
-                            height: active ? 7 : 6,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? AppColors.ctaCopper
-                                  : AppColors.hairlineBorder,
-                              shape: BoxShape.circle,
-                            ),
+                              SizedBox(height: context.rs(10)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(slides.length, (i) {
+                                  final active = i == safeIndex;
+                                  return AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    width: active ? 7 : 6,
+                                    height: active ? 7 : 6,
+                                    decoration: BoxDecoration(
+                                      color: active
+                                          ? AppColors.ctaCopper
+                                          : AppColors.hairlineBorder,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ],
                           );
-                        }),
+                        },
                       ),
                       SizedBox(height: context.rs(16)),
 
