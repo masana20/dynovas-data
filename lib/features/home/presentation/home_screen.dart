@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/catalog_provider.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -17,6 +18,7 @@ import '../providers/demo_wallet_provider.dart';
 
 class _PromoSlide {
   const _PromoSlide({
+    this.id = '',
     required this.headline,
     required this.subtitle,
     required this.ctaLabel,
@@ -27,6 +29,7 @@ class _PromoSlide {
     this.actionType = 'route',
   });
 
+  final String id;
   final String headline;
   final String subtitle;
   final String ctaLabel;
@@ -100,6 +103,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _handleBannerTap(_PromoSlide slide) async {
     final target = slide.route.trim();
     if (target.isEmpty) return;
+
+    // Fire-and-forget click analytics for live API banners
+    if (slide.id.isNotEmpty) {
+      final api = ref.read(apiClientProvider);
+      if (!api.useMockMode) {
+        unawaited(
+          api
+              .post('/catalog/banners/${slide.id}/click', auth: false)
+              .catchError((_) => <String, dynamic>{}),
+        );
+      }
+    }
+
     if (slide.actionType == 'whatsapp' ||
         slide.actionType == 'url' ||
         target.startsWith('http://') ||
@@ -721,6 +737,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ? apiBanners
                                     .map(
                                       (b) => _PromoSlide(
+                                        id: b.id,
                                         headline: b.headline,
                                         subtitle: b.subtitle,
                                         ctaLabel: b.ctaLabel,
