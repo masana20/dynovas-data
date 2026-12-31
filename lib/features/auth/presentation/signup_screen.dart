@@ -26,6 +26,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _referralController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
@@ -39,6 +40,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _referralController.dispose();
     super.dispose();
   }
 
@@ -57,6 +59,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             phone: DynovasFormatters.normalizePhone(_phoneController.text),
             password: _passwordController.text,
             enableBiometric: false,
+            referralCode: _referralController.text.trim().isEmpty
+                ? null
+                : _referralController.text.trim().toUpperCase(),
           );
       final fcmToken = ref.read(notificationsProvider).fcmToken;
       if (fcmToken != null && fcmToken.isNotEmpty) {
@@ -282,8 +287,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                           key: const Key('signup_confirm_password_field'),
                           controller: _confirmPasswordController,
                           obscureText: _obscureConfirm,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _handleSignUp(),
+                          textInputAction: TextInputAction.next,
                           validator: (v) {
                             if (v != _passwordController.text) {
                               return 'Passwords do not match';
@@ -306,6 +310,30 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                     : Icons.visibility_outlined,
                                 color: AppColors.textSecondary,
                               ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: context.rs(14)),
+
+                        Text(
+                          'Referral Code (Optional)',
+                          style: AppTextStyles.labelLarge(
+                            context,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: context.rs(8)),
+                        TextFormField(
+                          key: const Key('signup_referral_field'),
+                          controller: _referralController,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _handleSignUp(),
+                          decoration: const InputDecoration(
+                            hintText: 'Enter friend’s referral code (optional)',
+                            prefixIcon: Icon(
+                              Icons.card_giftcard_rounded,
+                              color: AppColors.richMahogany,
                             ),
                           ),
                         ),

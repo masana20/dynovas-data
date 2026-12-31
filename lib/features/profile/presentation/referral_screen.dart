@@ -2,12 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_spacing.dart';
+import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
 
-class ReferralScreen extends ConsumerWidget {
+class _InvitedFriend {
+  const _InvitedFriend({
+    required this.fullName,
+    required this.username,
+    required this.joinedAt,
+  });
+
+  final String fullName;
+  final String username;
+  final DateTime? joinedAt;
+}
+
+class ReferralScreen extends ConsumerStatefulWidget {
   const ReferralScreen({super.key});
+
+  @override
+  ConsumerState<ReferralScreen> createState() => _ReferralScreenState();
+}
+
+class _ReferralScreenState extends ConsumerState<ReferralScreen> {
+  String? _liveCode;
+  int _totalReferrals = 0;
+  int _totalBonusNgn = 0;
+  List<_InvitedFriend> _friends = const [];
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReferrals();
+  }
+
+  Future<void> _loadReferrals() async {
+    final api = ref.read(apiClientProvider);
+    if (api.useMockMode) return;
+    setState(() => _loading = true);
+    try {
+      final res = await api.get('/referrals');
+      final data = res['data'];
+      if (data is Map<String, dynamic> && mounted) {
+        final rawList = data['referrals'];
+        final parsed = <_InvitedFriend>[];
+        if (rawList is List) {
+          for (final item in rawList) {
+            if (item is Map<String, dynamic>) {
+              parsed.add(
+                _InvitedFriend(
+                  fullName: (item['fullName'] ?? 'User').toString(),
+                  username: (item['username'] ?? '').toString(),
+                  joinedAt: DateTime.tryParse(
+                    (item['joinedAt'] ?? '').toString(),
+                  ),
+                ),
+              );
+            }
+          }
+        }
+        setState(() {
+          final rc = data['referralCode']?.toString().trim();
+          if (rc != null && rc.isNotEmpty) _liveCode = rc;
+          _totalReferrals =
+              (data['totalReferrals'] as num?)?.toInt() ?? parsed.length;
+          _totalBonusNgn = (data['totalBonusNgn'] as num?)?.round() ?? 0;
+          _friends = parsed;
+        });
+      }
+    } catch (_) {
+      // Keep cached user referralCode cleanly if offline
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   String _referralCodeFor(String? username) {
     final cleaned = (username ?? '').replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
@@ -20,6 +92,7 @@ class ReferralScreen extends ConsumerWidget {
   void _showReferralHistorySheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: AppColors.pureWhite,
@@ -41,7 +114,7 @@ class ReferralScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Invited friends and earned cashback bonuses appear here once live referrals activate.',
+                  'Friends who joined using your referral code and rewards credited to your wallet.',
                   style: AppTextStyles.bodySmall(context),
                 ),
                 const SizedBox(height: 16),
@@ -64,7 +137,7 @@ class ReferralScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '0',
+                            '$_totalReferrals',
                             style: AppTextStyles.headlineSmall(context),
                           ),
                         ],
@@ -78,7 +151,7 @@ class ReferralScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '₦0',
+                            DynovasFormatters.ngn(_totalBonusNgn),
                             style: AppTextStyles.price(
                               context,
                               baseSize: 16,
@@ -90,13 +163,71 @@ class ReferralScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => Navigator.of(sheetCtx).pop(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.ctaCopper,
+                if (_friends.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _friends.length,
+                      separatorBuilder: (_, _) => const Divider(
+                        height: 1,
+                        color: AppColors.hairlineBorder,
+                      ),
+                      itemBuilder: (ctx, i) {
+                        final f = _friends[i];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: AppColors.warmCream,
+                            child: Text(
+                              f.fullName.isNotEmpty
+                                  ? f.fullName[0].toUpperCase()
+                                  : 'U',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.richMahogany,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            f.fullName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '@${f.username}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          trailing: f.joinedAt != null
+                              ? Text(
+                                  DynovasFormatters.shortDate(f.joinedAt!),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.textMuted,
+                                  ),
+                                )
+                              : null,
+                        );
+                      },
+                    ),
                   ),
-                  child: const Text('Close'),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.ctaCopper,
+                    ),
+                    child: const Text('Close'),
+                  ),
                 ),
               ],
             ),
@@ -107,15 +238,32 @@ class ReferralScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    final code = (user?.referralCode != null && user!.referralCode!.isNotEmpty)
-        ? user.referralCode!
-        : _referralCodeFor(user?.username);
+    final code =
+        _liveCode ??
+        ((user?.referralCode != null && user!.referralCode!.isNotEmpty)
+            ? user.referralCode!
+            : _referralCodeFor(user?.username));
 
     return Scaffold(
       backgroundColor: AppColors.pureWhite,
-      appBar: AppBar(title: const Text('Referral')),
+      appBar: AppBar(
+        title: const Text('Referral'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh referrals',
+            onPressed: _loading ? null : _loadReferrals,
+            icon: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
