@@ -61,6 +61,14 @@ class ServicesScreen extends StatelessWidget {
       watermarkIcon: Icons.dialpad_rounded,
     ),
     _ServiceDirectoryItem(
+      title: 'Smile, Kirani & Alpha',
+      description:
+          'Kirani voice calling minutes, Smile 4G LTE / SmileVoice data & Alpha Caller plans.',
+      route: '/voice-bundles',
+      watermarkIcon: Icons.phone_in_talk_rounded,
+      badge: 'New',
+    ),
+    _ServiceDirectoryItem(
       title: 'Verify Identity',
       description:
           'Instant NIN & BVN verification, CAC, TIN, Driver\'s Licence & official PDF slips.',

@@ -338,6 +338,41 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
     return _applyBackendTxResult(res);
   }
 
+  Future<DemoTransaction> purchaseVoiceBundle({
+    required String planId,
+    required String planName,
+    required String providerCode,
+    required int priceNgn,
+    required String phone,
+    String accountType = 'PhoneNumber',
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: planName,
+        recipient: phone,
+        provider: providerCode,
+        amountNgn: priceNgn,
+        category: providerCode == 'SMILE'
+            ? TransactionCategory.data
+            : TransactionCategory.airtime,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('vb');
+    final res = await _api.post(
+      '/vtu/voice-bundle',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {
+        'planId': planId,
+        'phone': phone,
+        if (providerCode == 'SMILE') 'accountType': accountType,
+        ..._authBody(authCred),
+      },
+    );
+    return _applyBackendTxResult(res);
+  }
+
   Future<CableVerifyInfo> verifyCable({
     required CableProvider provider,
     required String smartcardNumber,

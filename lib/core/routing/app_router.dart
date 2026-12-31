@@ -24,6 +24,7 @@ import '../../features/topup/presentation/buy_data_screen.dart';
 import '../../features/topup/presentation/cable_tv_screen.dart';
 import '../../features/topup/presentation/electricity_screen.dart';
 import '../../features/topup/presentation/exam_pin_screen.dart';
+import '../../features/topup/presentation/voice_bundles_screen.dart';
 import '../../features/wallet/presentation/fund_wallet_screen.dart';
 import '../../features/wallet/presentation/kyc_upgrade_screen.dart';
 
@@ -172,6 +173,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'exam-pin',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const ExamPinScreen(),
+      ),
+      GoRoute(
+        path: '/voice-bundles',
+        name: 'voice-bundles',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const VoiceBundlesScreen(),
       ),
       GoRoute(
         path: '/verify-identity',

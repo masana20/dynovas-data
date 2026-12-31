@@ -3,6 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../network/api_client.dart';
 import 'mock_data.dart';
 
+class VoiceBundlePlan {
+  const VoiceBundlePlan({
+    required this.id,
+    required this.providerCode,
+    required this.category,
+    required this.name,
+    required this.duration,
+    required this.priceNgn,
+  });
+
+  final String id;
+  final String providerCode; // SMILE, KIRANI, ALPHA
+  final String category;
+  final String name;
+  final String duration;
+  final int priceNgn;
+}
+
 class PromoBannerItem {
   const PromoBannerItem({
     required this.id,
@@ -33,6 +51,7 @@ class CatalogState {
   const CatalogState({
     required this.dataPlans,
     required this.cablePlans,
+    this.voiceBundlePlans = const [],
     this.promoBanners = const [],
     required this.loadedFromBackend,
     this.loading = false,
@@ -40,6 +59,7 @@ class CatalogState {
 
   final List<DataPlan> dataPlans;
   final List<UtilityPlan> cablePlans;
+  final List<VoiceBundlePlan> voiceBundlePlans;
   final List<PromoBannerItem> promoBanners;
   final bool loadedFromBackend;
   final bool loading;
@@ -47,6 +67,7 @@ class CatalogState {
   CatalogState copyWith({
     List<DataPlan>? dataPlans,
     List<UtilityPlan>? cablePlans,
+    List<VoiceBundlePlan>? voiceBundlePlans,
     List<PromoBannerItem>? promoBanners,
     bool? loadedFromBackend,
     bool? loading,
@@ -54,6 +75,7 @@ class CatalogState {
     return CatalogState(
       dataPlans: dataPlans ?? this.dataPlans,
       cablePlans: cablePlans ?? this.cablePlans,
+      voiceBundlePlans: voiceBundlePlans ?? this.voiceBundlePlans,
       promoBanners: promoBanners ?? this.promoBanners,
       loadedFromBackend: loadedFromBackend ?? this.loadedFromBackend,
       loading: loading ?? this.loading,
@@ -185,6 +207,28 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
         }
       }
 
+      final parsedVoiceBundles = <VoiceBundlePlan>[];
+      final rawVoice = data['voiceBundlePlans'];
+      if (rawVoice is List) {
+        for (final item in rawVoice) {
+          if (item is Map<String, dynamic>) {
+            final priceRaw = item['priceNgn'];
+            parsedVoiceBundles.add(
+              VoiceBundlePlan(
+                id: (item['id'] ?? '').toString(),
+                providerCode: (item['providerCode'] ?? 'KIRANI')
+                    .toString()
+                    .toUpperCase(),
+                category: (item['category'] ?? 'Voice & Internet').toString(),
+                name: (item['name'] ?? '').toString(),
+                duration: (item['duration'] ?? '30 Days').toString(),
+                priceNgn: priceRaw is num ? priceRaw.round() : 0,
+              ),
+            );
+          }
+        }
+      }
+
       state = state.copyWith(
         dataPlans: parsedDataPlans.isNotEmpty
             ? parsedDataPlans
@@ -192,6 +236,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
         cablePlans: parsedCablePlans.isNotEmpty
             ? parsedCablePlans
             : state.cablePlans,
+        voiceBundlePlans: parsedVoiceBundles,
         promoBanners: parsedBanners,
         loadedFromBackend: true,
         loading: false,
