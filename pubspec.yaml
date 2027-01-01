@@ -2,7 +2,7 @@ name: dynovas_data
 description: "Dynovas Data - Instant Mobile Data, Airtime & Utility Top-Up App"
 publish_to: 'none'
 
-version: 1.0.1+129
+version: 1.0.1+130
 
 environment:
   sdk: ^3.9.2

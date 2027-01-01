@@ -179,11 +179,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       colors: [Color(0xFF331202), Color(0xFFA34B12)],
     ),
     _PromoSlide(
-      headline: 'VERIFY IDENTITY &\nNIN PDF SLIPS.',
-      subtitle: 'NIN • BVN • CAC • TIN • Licence',
-      ctaLabel: 'Verify Now',
-      route: '/verify-identity',
-      icon: Icons.verified_user_rounded,
+      headline: 'VIRTUAL SIMS &\nVOICE BUNDLES.',
+      subtitle: 'Ratel • Alpha • Smile • Kirani',
+      ctaLabel: 'Explore Now',
+      route: '/voice-bundles',
+      icon: Icons.sim_card_rounded,
       colors: [Color(0xFF2B1002), Color(0xFF833404)],
     ),
   ];

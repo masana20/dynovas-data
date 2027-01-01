@@ -191,6 +191,17 @@ List<String> _extractExamPins(DemoTransaction tx) {
 String? _extractToken(DemoTransaction tx, {String? fallbackToken}) {
   final metaToken = tx.meta['token']?.toString().trim();
   if (metaToken != null && metaToken.isNotEmpty) return metaToken;
+  final simEmail = tx.meta['simEmail']?.toString().trim();
+  final simPassword = tx.meta['simPassword']?.toString().trim();
+  if ((simEmail != null && simEmail.isNotEmpty) ||
+      (simPassword != null && simPassword.isNotEmpty)) {
+    final parts = <String>[];
+    if (simEmail != null && simEmail.isNotEmpty) parts.add('Email: $simEmail');
+    if (simPassword != null && simPassword.isNotEmpty) {
+      parts.add('Password: $simPassword');
+    }
+    return parts.join('\n');
+  }
   final fallback = fallbackToken?.trim();
   if (fallback != null && fallback.isNotEmpty) return fallback;
   return null;

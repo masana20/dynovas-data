@@ -52,6 +52,7 @@ class CatalogState {
     required this.dataPlans,
     required this.cablePlans,
     this.voiceBundlePlans = const [],
+    this.virtualSimPlans = const [],
     this.promoBanners = const [],
     required this.loadedFromBackend,
     this.loading = false,
@@ -60,6 +61,7 @@ class CatalogState {
   final List<DataPlan> dataPlans;
   final List<UtilityPlan> cablePlans;
   final List<VoiceBundlePlan> voiceBundlePlans;
+  final List<VoiceBundlePlan> virtualSimPlans;
   final List<PromoBannerItem> promoBanners;
   final bool loadedFromBackend;
   final bool loading;
@@ -68,6 +70,7 @@ class CatalogState {
     List<DataPlan>? dataPlans,
     List<UtilityPlan>? cablePlans,
     List<VoiceBundlePlan>? voiceBundlePlans,
+    List<VoiceBundlePlan>? virtualSimPlans,
     List<PromoBannerItem>? promoBanners,
     bool? loadedFromBackend,
     bool? loading,
@@ -76,6 +79,7 @@ class CatalogState {
       dataPlans: dataPlans ?? this.dataPlans,
       cablePlans: cablePlans ?? this.cablePlans,
       voiceBundlePlans: voiceBundlePlans ?? this.voiceBundlePlans,
+      virtualSimPlans: virtualSimPlans ?? this.virtualSimPlans,
       promoBanners: promoBanners ?? this.promoBanners,
       loadedFromBackend: loadedFromBackend ?? this.loadedFromBackend,
       loading: loading ?? this.loading,
@@ -229,6 +233,29 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
         }
       }
 
+      final parsedVirtualSims = <VoiceBundlePlan>[];
+      final rawSims = data['virtualSimPlans'];
+      if (rawSims is List) {
+        for (final item in rawSims) {
+          if (item is Map<String, dynamic>) {
+            final priceRaw = item['priceNgn'];
+            parsedVirtualSims.add(
+              VoiceBundlePlan(
+                id: (item['id'] ?? '').toString(),
+                providerCode: (item['providerCode'] ?? 'RATEL')
+                    .toString()
+                    .toUpperCase(),
+                category: (item['volume'] ?? item['category'] ?? 'Virtual SIM')
+                    .toString(),
+                name: (item['name'] ?? '').toString(),
+                duration: (item['duration'] ?? 'Instant Delivery').toString(),
+                priceNgn: priceRaw is num ? priceRaw.round() : 0,
+              ),
+            );
+          }
+        }
+      }
+
       state = state.copyWith(
         dataPlans: parsedDataPlans.isNotEmpty
             ? parsedDataPlans
@@ -237,6 +264,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
             ? parsedCablePlans
             : state.cablePlans,
         voiceBundlePlans: parsedVoiceBundles,
+        virtualSimPlans: parsedVirtualSims,
         promoBanners: parsedBanners,
         loadedFromBackend: true,
         loading: false,

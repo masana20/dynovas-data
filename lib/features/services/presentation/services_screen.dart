@@ -61,19 +61,11 @@ class ServicesScreen extends StatelessWidget {
       watermarkIcon: Icons.dialpad_rounded,
     ),
     _ServiceDirectoryItem(
-      title: 'Smile, Kirani & Alpha',
+      title: 'Virtual SIMs & Voice',
       description:
-          'Kirani voice calling minutes, Smile 4G LTE / SmileVoice data & Alpha Caller plans.',
+          'Buy Ratel, Alpha, Smile & Kirani Virtual SIM lines, voice bundles & Ratel Caller.',
       route: '/voice-bundles',
-      watermarkIcon: Icons.phone_in_talk_rounded,
-      badge: 'New',
-    ),
-    _ServiceDirectoryItem(
-      title: 'Verify Identity',
-      description:
-          'Instant NIN & BVN verification, CAC, TIN, Driver\'s Licence & official PDF slips.',
-      route: '/verify-identity',
-      watermarkIcon: Icons.verified_user_rounded,
+      watermarkIcon: Icons.sim_card_rounded,
       badge: 'New',
     ),
     _ServiceDirectoryItem(

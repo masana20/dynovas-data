@@ -373,6 +373,56 @@ class DemoWalletNotifier extends StateNotifier<DemoWalletState> {
     return _applyBackendTxResult(res);
   }
 
+  Future<DemoTransaction> purchaseVirtualSim({
+    required String planId,
+    required String planName,
+    required String providerCode,
+    required int priceNgn,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: planName,
+        recipient: 'Virtual SIM',
+        provider: providerCode,
+        amountNgn: priceNgn,
+        category: TransactionCategory.data,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('vsim');
+    final res = await _api.post(
+      '/vtu/virtual-sim',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {'planId': planId, ..._authBody(authCred)},
+    );
+    return _applyBackendTxResult(res);
+  }
+
+  Future<DemoTransaction> purchaseRatelCaller({
+    required String phone,
+    required int amountNgn,
+    required TransactionAuthCredential authCred,
+  }) async {
+    if (!isLiveApi) {
+      return recordDemoPurchase(
+        title: 'Ratel Caller ₦$amountNgn',
+        recipient: phone,
+        provider: 'RATEL',
+        amountNgn: amountNgn,
+        category: TransactionCategory.airtime,
+      );
+    }
+
+    final idemKey = _makeIdempotencyKey('ratel');
+    final res = await _api.post(
+      '/vtu/ratel-caller',
+      extraHeaders: _authHeaders(authCred, idemKey),
+      body: {'phone': phone, 'amountNgn': amountNgn, ..._authBody(authCred)},
+    );
+    return _applyBackendTxResult(res);
+  }
+
   Future<CableVerifyInfo> verifyCable({
     required CableProvider provider,
     required String smartcardNumber,
