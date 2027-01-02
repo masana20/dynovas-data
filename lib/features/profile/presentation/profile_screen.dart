@@ -259,12 +259,6 @@ class ProfileScreen extends ConsumerWidget {
               onTap: () => context.push('/settings/bank'),
             ),
             _SettingsMenuRow(
-              key: const Key('settings_referral_row'),
-              icon: Icons.share_outlined,
-              label: 'Referral',
-              onTap: () => context.push('/settings/referral'),
-            ),
-            _SettingsMenuRow(
               key: const Key('profile_auth_action_tile'),
               icon: Icons.logout_rounded,
               label: 'Log out',
